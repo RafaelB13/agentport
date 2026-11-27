@@ -89,7 +89,8 @@ func registerPortTools(s *mcp.Server, t *PortTools) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "forwards_list",
 		Description: "Lists the ports currently forwarded to the user's machine, with the local URL, label, origin (agent or manual), " +
-			"the owners (this session, other sessions by agent name, or the user), whether this session owns them, and uptime. " +
+			"the owners (this session, other sessions by agent name, or the user), whether this session owns them, uptime, " +
+			"and health: whether the service behind the port answers (state up, down or unknown, since when, and last_error). " +
 			"Use it to check whether a pending_approval request was decided.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
 		return t.listForwards(ctx)

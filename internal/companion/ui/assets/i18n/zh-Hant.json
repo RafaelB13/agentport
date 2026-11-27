@@ -311,5 +311,19 @@
   "Use the light, dark or system appearance.": "使用淺色、深色或系統外觀。",
   "What happened, newest first.": "發生的事件，最新的在前。",
   "All actions": "所有動作",
-  "Search…": "搜尋…"
+  "Search…": "搜尋…",
+  "Alerts on for :{port}": "已開啟 :{port} 的提醒",
+  "Alerts muted for :{port}": "已將 :{port} 的提醒設為靜音",
+  "{name} is down": "{name} 已停止回應",
+  "{name} is back up after {time}": "{name} 已恢復，中斷了 {time}",
+  "Down for {time}": "已停止回應 {time}",
+  "Down": "已停止",
+  "Back up": "已恢復",
+  "Down/up alerts are muted for this port": "此連接埠的停止與恢復提醒已設為靜音",
+  "Alerts muted": "提醒已靜音",
+  "Unmute alerts": "取消提醒靜音",
+  "Mute alerts": "將提醒設為靜音",
+  "Not checked yet": "尚未檢查",
+  "Answering for {time}": "已持續回應 {time}",
+  "Service": "服務"
 }

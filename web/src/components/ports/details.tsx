@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Activity, CircleCheck, CircleX } from 'lucide-react'
+import { Activity, Bell, BellOff, CircleCheck, CircleX } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { errorText } from '@/lib/api'
 import { fmtDateTime, fmtDuration } from '@/lib/format'
-import { useI18n } from '@/lib/i18n'
+import { useI18n, type Translate } from '@/lib/i18n'
 import { usePanel } from '@/lib/panel'
 import { serviceFacts } from '@/lib/service'
 import type { DetectedPort, Forward, LocalHealth } from '@/lib/types'
@@ -28,9 +29,18 @@ export function ProcessDetails({ info }: { info: DetectedPort }) {
   )
 }
 
+// serviceHealth says what the Companion's monitor last saw behind the port.
+function serviceHealth(t: Translate, f: Forward): string {
+  const h = f.health
+  if (!h || h.state === 'unknown') return t('Not checked yet')
+  const time = fmtDuration(t, (Date.now() - Date.parse(h.since)) / 1000)
+  if (h.state === 'up') return t('Answering for {time}', { time })
+  return t('Down for {time}', { time }) + (h.last_error ? ' — ' + h.last_error : '')
+}
+
 export function ForwardDetails({ forward: f }: { forward: Forward }) {
   const { t, lang } = useI18n()
-  const { portInfo } = usePanel()
+  const { portInfo, toggleMute } = usePanel()
   const owners = (f.owners || []).length ? (f.owners || []).join(', ') : t('nobody (the port is kept by you)')
   const info = portInfo.get(f.remote_port)
   return (
@@ -44,8 +54,13 @@ export function ForwardDetails({ forward: f }: { forward: Forward }) {
           [t('Owners'), owners],
           [t('Origin'), f.origin === 'manual' ? t('You opened it') : t('An agent asked for it')],
           [t('State'), f.state],
+          [t('Service'), serviceHealth(t, f)],
         ]}
       />
+      <Button variant="outline" size="sm" className="h-7 gap-1.5 px-2 text-xs" aria-pressed={!!f.muted} onClick={() => void toggleMute(f)}>
+        {f.muted ? <Bell /> : <BellOff />}
+        {f.muted ? t('Unmute alerts') : t('Mute alerts')}
+      </Button>
       {info ? (
         <ProcessDetails info={info} />
       ) : (

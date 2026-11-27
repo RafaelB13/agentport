@@ -184,6 +184,7 @@ func (s *Store) EditForward(ctx context.Context, remote int, e ForwardEdit) (por
 			return portsproto.ForwardInfo{}, err
 		}
 		f.local = e.LocalPort
+		f.health = nil
 		f.reserved = false
 	}
 	if e.Label != nil {

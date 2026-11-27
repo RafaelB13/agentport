@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/rafaelb13/agentport/internal/portscan"
@@ -96,7 +97,8 @@ func (f *fakeBridge) serve(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(portsproto.ForwardResponse{Results: results})
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/forwards":
 		_ = json.NewEncoder(w).Encode(portsproto.ForwardsResponse{Forwards: []portsproto.ForwardInfo{
-			{RemotePort: 3000, LocalPort: 3000, URL: "http://localhost:3000", Origin: "agent", State: "active", Mine: true, Owners: []string{"claude-code"}},
+			{RemotePort: 3000, LocalPort: 3000, URL: "http://localhost:3000", Origin: "agent", State: "active", Mine: true, Owners: []string{"claude-code"},
+				Health: &portsproto.ForwardHealth{State: portsproto.HealthDown, Since: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC), LastError: "connection closed by the server"}},
 		}})
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/forwards/unforward":
 		var req portsproto.UnforwardRequest
@@ -375,12 +377,15 @@ func TestPortsUnforwardSendsAllOrPorts(t *testing.T) {
 	}
 }
 
-func TestForwardsListShowsOwners(t *testing.T) {
+func TestForwardsListShowsOwnersAndHealth(t *testing.T) {
 	bridge := newFakeBridge(t)
 	session, _ := portsSession(t, bridge, nil)
 	text, isErr := callText(t, session, "forwards_list", map[string]any{})
 	if isErr || !strings.Contains(text, `"mine":true`) || !strings.Contains(text, `"owners":["claude-code"]`) {
 		t.Fatalf("forwards_list = %s (error %v)", text, isErr)
+	}
+	if !strings.Contains(text, `"health":{"state":"down","since":"2026-11-27T10:00:00Z","last_error":"connection closed by the server"}`) {
+		t.Fatalf("forwards_list has no health: %s", text)
 	}
 }
 

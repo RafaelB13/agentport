@@ -393,6 +393,17 @@ agentport unforward --all [--profile NOME]
   `agentport forward 5173 --profile m2`.
 - `unforward` fecha a porta mesmo que outro agente ou o painel a use. Um agente
   só solta o próprio uso dela (`ports_unforward`).
+- `forwards` mostra na coluna `HEALTH` (e em `health` no `--json`, como em
+  `forwards_list`) se o serviço atrás da porta responde: `up`, `down` ou
+  `unknown`, desde quando (`since`) e o último erro (`last_error`). O Companion
+  verifica cada porta aberta a cada 10 s, mais ou menos (2 s de limite), mesmo
+  com o painel fechado, e não verifica com o túnel caído. Uma mudança vale depois
+  de duas verificações seguidas. Quando um serviço cai ou volta, ele mostra uma
+  notificação do sistema (`osascript` no macOS, `notify-send` no Linux; no
+  Windows, só a notificação do navegador, com o painel aberto), no máximo uma por
+  porta por minuto, se as notificações do painel estiverem ligadas. O painel
+  silencia uma porta com **Silenciar alertas** (*Mute alerts*), que fica salvo
+  com a porta.
 
 O Companion do perfil precisa estar rodando (`agentport companion start NOME`).
 Sem ele, os comandos dizem como iniciá-lo.
