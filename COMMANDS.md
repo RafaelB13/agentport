@@ -364,6 +364,7 @@ agentport requests [--profile NOME]
 agentport approve <request-id> (--all | --port N) [--local N] [--duration session|1h|pin] [--profile NOME]
 agentport deny <request-id> [--profile NOME]
 agentport forwards [--profile NOME] [--json]
+agentport forward <porta-remota>[:<porta-local>] [mais portas...] [--profile NOME] [--label TEXTO] [--path /x] [--duration session|1h|pin] [--open] [--json]
 agentport unforward <porta...> [--profile NOME]
 agentport unforward --all [--profile NOME]
 ```
@@ -376,6 +377,14 @@ agentport unforward --all [--profile NOME]
   resultado diz qual.
 - `--duration session` (padrão) vale enquanto a sessão do agente durar; `1h` fecha
   sozinho depois de uma hora; `pin` fica aberta até você fechar.
+- `forward` abre portas do servidor sem agente nem pedido, como **Abrir porta**
+  no painel: o forward é seu (origem `manual`, selo **Você** no painel).
+  `5173:3000` abre a porta 5173 do servidor na porta local 3000; sem porta local,
+  usa o mesmo número e, se ela estiver ocupada, outra livre, dizendo qual. Imprime
+  a URL de cada porta (e o endereço `*.localhost`, quando o Companion der um).
+  `--label` e `--path` dão nome e caminho à porta, `--duration` funciona como em
+  `approve`, `--open` abre a URL no navegador e `--json` imprime JSON. Exemplo:
+  `agentport forward 5173 --profile m2`.
 - `unforward` fecha a porta mesmo que outro agente ou o painel a use. Um agente
   só solta o próprio uso dela (`ports_unforward`).
 

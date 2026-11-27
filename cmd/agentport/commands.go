@@ -235,6 +235,21 @@ default), 1h, or pin (kept until you close it).`),
 			details: i18n.T(`Lists the forwarded ports of a server, with the local port, state, origin and owners.`),
 		},
 		{
+			name: "forward", group: groupCompanion, run: runForward,
+			summary: i18n.T("Open server ports on this machine, without an agent"),
+			usage:   []string{"agentport forward <remote-port>[:<local-port>] [more ports...] [--profile NAME] [--label TEXT] [--path /x] [--duration session|1h|pin] [--open] [--json]"},
+			details: i18n.T(`Opens ports of the server on this machine, as "Open port" in the panel does. The
+forwards are yours (shown as "You" in the panel). 5173:3000 opens the server's port
+5173 on local port 3000; without a local port the same number is used. If the local
+port is busy, another free one is used and the output says which.
+
+  --label TEXT   name shown for the port
+  --path /x      path added to the URL
+  --duration     session (the default), 1h, or pin (kept until you close it)
+  --open         open the URL in the browser
+  --json         print JSON`),
+		},
+		{
 			name: "unforward", group: groupCompanion, run: runUnforward,
 			summary: i18n.T("Close forwarded ports, whoever opened them"),
 			usage:   []string{"agentport unforward <remote-port...> [--profile NAME]", "agentport unforward --all [--profile NAME]"},
