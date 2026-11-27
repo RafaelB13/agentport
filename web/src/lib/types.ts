@@ -80,6 +80,11 @@ export interface DetectedPort {
   project?: string
   project_dir?: string
   framework?: string
+  // cpu_percent is the owner's CPU share since the server's previous scan
+  // (percent of one core), absent on the first scan; mem_bytes its resident
+  // memory. Both are absent when the server cannot read them.
+  cpu_percent?: number
+  mem_bytes?: number
   forwarded: boolean
   local_port?: number
 }

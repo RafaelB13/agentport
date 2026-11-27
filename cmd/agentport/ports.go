@@ -19,7 +19,9 @@ import (
 	"github.com/rafaelb13/agentport/internal/companion"
 	"github.com/rafaelb13/agentport/internal/i18n"
 	"github.com/rafaelb13/agentport/internal/mcpserver"
+	"github.com/rafaelb13/agentport/internal/paths"
 	"github.com/rafaelb13/agentport/internal/ports"
+	"github.com/rafaelb13/agentport/internal/portscan"
 	"github.com/rafaelb13/agentport/internal/portsproto"
 )
 
@@ -139,6 +141,12 @@ func runPorts(args []string) error {
 	}
 	var entries []mcpserver.ListEntry
 	if len(positional) == 0 {
+		// Each run is a new process (the Companion runs this over SSH for every
+		// scan), so the CPU samples that give the next run its CPU share are
+		// kept in the cache folder.
+		if path, err := paths.Dir("usage-samples.json"); err == nil {
+			portscan.KeepUsageSamples(path)
+		}
 		local, err := mcpserver.ListPorts(context.Background(), nil, nil, *all, false)
 		if err != nil {
 			return err

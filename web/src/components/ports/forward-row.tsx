@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils'
 import { PortRoute } from './common'
 import { ForwardDetails } from './details'
 import { ServiceBadges } from './service-badges'
+import { UsageText } from './usage-text'
 
 export interface ForwardRowProps {
   forward: Forward
@@ -166,6 +167,7 @@ function RowActions({ forward: f, expanded, href, onToggleDetails, onEdit, onClo
   const pinLabel = f.pinned ? t('Unpin') : t('Pin')
   return (
     <div className="flex items-center gap-0.5">
+      <UsageText info={panel.portInfo.get(f.remote_port)} />
       <Tip label={t('Open in a new tab')}>
         <Button asChild size="sm" className="h-8 gap-1.5 px-2.5 max-md:size-8 max-md:px-0">
           <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t('Open in a new tab')}>

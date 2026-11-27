@@ -244,6 +244,36 @@ func TestPortsListNamesContainersAndProjects(t *testing.T) {
 	}
 }
 
+func TestPortsListReportsResourceUse(t *testing.T) {
+	bridge := newFakeBridge(t)
+	idle, busy := 0.0, 87.5
+	session, _ := portsSession(t, bridge, func(context.Context, portscan.Options) ([]portscan.Listener, error) {
+		return []portscan.Listener{
+			{Port: 3000, Bind: "127.0.0.1", PID: 42, Process: "node", CPUPercent: &idle, MemBytes: 84 << 20},
+			{Port: 5432, Bind: "127.0.0.1", PID: 7, Process: "postgres", CPUPercent: &busy, MemBytes: 2 << 30},
+			{Port: 8080, Bind: "127.0.0.1", PID: 43, Process: "python3", MemBytes: 1 << 20}, // first scan: memory only
+		}, nil
+	})
+	text, isErr := callText(t, session, "ports_list", map[string]any{})
+	if isErr {
+		t.Fatalf("error: %s", text)
+	}
+	for _, want := range []string{`"cpu_percent":0,"mem_bytes":88080384`, `"cpu_percent":87.5,"mem_bytes":2147483648`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("ports_list %s does not contain %s", text, want)
+		}
+	}
+	var body struct {
+		Ports []ListEntry `json:"ports"`
+	}
+	if err := json.Unmarshal([]byte(text), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Ports[2].CPUPercent != nil || body.Ports[2].MemBytes != 1<<20 {
+		t.Errorf("first-scan entry = %+v; want memory and no cpu_percent", body.Ports[2])
+	}
+}
+
 func TestPortsListDescriptionNamesTheNewFields(t *testing.T) {
 	bridge := newFakeBridge(t)
 	session, _ := portsSession(t, bridge, nil)
@@ -255,7 +285,7 @@ func TestPortsListDescriptionNamesTheNewFields(t *testing.T) {
 		if tool.Name != "ports_list" {
 			continue
 		}
-		for _, must := range []string{"display_name", "image", "compose", "framework"} {
+		for _, must := range []string{"display_name", "image", "compose", "framework", "cpu_percent", "mem_bytes"} {
 			if !strings.Contains(tool.Description, must) {
 				t.Errorf("ports_list description does not mention %q: %q", must, tool.Description)
 			}

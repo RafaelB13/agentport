@@ -63,7 +63,7 @@ func scanProc(ctx context.Context, root string, username func(uid uint32) string
 			l.Cmdline = info.cmdline
 			l.Cwd = info.cwd
 			if info.containerID != "" && info.containerID != self {
-				l.ContainerID, l.Engine = shortID(info.containerID), info.engine
+				l.ContainerID, l.Engine, l.fullID = shortID(info.containerID), info.engine, info.containerID
 			}
 		}
 		out = append(out, l)

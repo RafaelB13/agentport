@@ -93,25 +93,27 @@ func (d *RemoteDetector) scan(ctx context.Context) ([]ports.DetectedPort, error)
 // remoteListener mirrors the entries of `agentport ports --json` on the server
 // (mcpserver.ListEntry). The naming fields are empty from an older server.
 type remoteListener struct {
-	Port           int    `json:"port"`
-	Bind           string `json:"bind"`
-	DisplayName    string `json:"display_name"`
-	PID            int    `json:"pid"`
-	Process        string `json:"process"`
-	Cmdline        string `json:"cmdline"`
-	User           string `json:"user"`
-	Cwd            string `json:"cwd"`
-	Container      string `json:"container"`
-	ContainerID    string `json:"container_id"`
-	Image          string `json:"image"`
-	ContainerPort  string `json:"container_port"`
-	ComposeProject string `json:"compose_project"`
-	ComposeService string `json:"compose_service"`
-	ComposeDir     string `json:"compose_dir"`
-	Engine         string `json:"engine"`
-	Project        string `json:"project"`
-	ProjectDir     string `json:"project_dir"`
-	Framework      string `json:"framework"`
+	Port           int      `json:"port"`
+	Bind           string   `json:"bind"`
+	DisplayName    string   `json:"display_name"`
+	PID            int      `json:"pid"`
+	Process        string   `json:"process"`
+	Cmdline        string   `json:"cmdline"`
+	User           string   `json:"user"`
+	Cwd            string   `json:"cwd"`
+	Container      string   `json:"container"`
+	ContainerID    string   `json:"container_id"`
+	Image          string   `json:"image"`
+	ContainerPort  string   `json:"container_port"`
+	ComposeProject string   `json:"compose_project"`
+	ComposeService string   `json:"compose_service"`
+	ComposeDir     string   `json:"compose_dir"`
+	Engine         string   `json:"engine"`
+	Project        string   `json:"project"`
+	ProjectDir     string   `json:"project_dir"`
+	Framework      string   `json:"framework"`
+	CPUPercent     *float64 `json:"cpu_percent"`
+	MemBytes       int64    `json:"mem_bytes"`
 }
 
 // parseRemotePorts reads the output of `agentport ports --json` and drops the
@@ -135,7 +137,7 @@ func parseRemotePorts(output []byte, exclude []int) ([]ports.DetectedPort, error
 			Process: l.Process, Cmdline: l.Cmdline, User: l.User, Cwd: l.Cwd, Container: l.Container,
 			ContainerID: l.ContainerID, Image: l.Image, ContainerPort: l.ContainerPort, ComposeProject: l.ComposeProject,
 			ComposeService: l.ComposeService, ComposeDir: l.ComposeDir, Engine: l.Engine, Project: l.Project,
-			ProjectDir: l.ProjectDir, Framework: l.Framework})
+			ProjectDir: l.ProjectDir, Framework: l.Framework, CPUPercent: l.CPUPercent, MemBytes: l.MemBytes})
 	}
 	slices.SortFunc(listed, func(a, b ports.DetectedPort) int { return a.Port - b.Port })
 	return listed, nil

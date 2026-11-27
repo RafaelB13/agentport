@@ -59,3 +59,39 @@ export function serviceFacts(t: Translate, info: DetectedPort | undefined): [str
 export function isContainer(info: DetectedPort | undefined): boolean {
   return Boolean(info && (info.container || info.image))
 }
+
+// Resource use on the server, shown small and only when the server measured
+// it. CPU is a share of one core; HIGH_* mark the values worth a glance.
+export const HIGH_CPU_PERCENT = 80
+export const HIGH_MEM_BYTES = 1024 ** 3
+
+export interface UsageParts {
+  cpu?: string
+  mem?: string
+  cpuHigh: boolean
+  memHigh: boolean
+}
+
+export function fmtCPU(lang: string, percent: number): string {
+  const digits = percent >= 10 ? 0 : 1
+  return new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(percent) + '%'
+}
+
+export function fmtBytes(lang: string, bytes: number): string {
+  if (bytes >= 1024 ** 3) {
+    return new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(bytes / 1024 ** 3) + ' GB'
+  }
+  if (bytes >= 1024 ** 2) return new Intl.NumberFormat(lang, { maximumFractionDigits: 0 }).format(bytes / 1024 ** 2) + ' MB'
+  return new Intl.NumberFormat(lang, { maximumFractionDigits: 0 }).format(Math.max(1, bytes / 1024)) + ' KB'
+}
+
+export function usageParts(lang: string, info: DetectedPort | undefined): UsageParts {
+  const cpu = info?.cpu_percent
+  const mem = info?.mem_bytes
+  return {
+    cpu: typeof cpu === 'number' ? fmtCPU(lang, cpu) : undefined,
+    mem: mem ? fmtBytes(lang, mem) : undefined,
+    cpuHigh: typeof cpu === 'number' && cpu >= HIGH_CPU_PERCENT,
+    memHigh: Boolean(mem && mem >= HIGH_MEM_BYTES),
+  }
+}

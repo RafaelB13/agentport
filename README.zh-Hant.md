@@ -396,7 +396,7 @@ agentport companion open m2
 | 工具 | 輸入 | 回傳 |
 | --- | --- | --- |
 | `agentport_status` | 無 | **現在可用。** 通道狀態、agentport 版本，以及是否有更新的穩定發行版本（若有，會建議執行 `agentport upgrade`）。 |
-| `ports_list` | `include_system?`、`only_user?` | 伺服器上正在監聽的 TCP 連接埠：連接埠、bind 位址、PID、程序、簡短指令列、顯示名稱（compose 服務、容器，或專案與框架，例如 `db (shop)` 或 `site · Next.js`）、由 Docker 或 Podman 發布時的映像檔與 compose 標籤，以及是否已有轉發。 |
+| `ports_list` | `include_system?`、`only_user?` | 伺服器上正在監聽的 TCP 連接埠：連接埠、bind 位址、PID、程序、簡短指令列、顯示名稱（compose 服務、容器，或專案與框架，例如 `db (shop)` 或 `site · Next.js`）、由 Docker 或 Podman 發布時的映像檔與 compose 標籤、可讀取時擁有者的 CPU（自上次掃描起）與記憶體，以及是否已有轉發。 |
 | `ports_forward` | `reason`、`group?`、`ports[]`，每項為 `{remote_port, label?, path?}` | 以一筆批次要求向你請求核准。對每個連接埠回傳狀態（`active`、`pending_approval`、`denied`、`skipped`）、實際使用的本機連接埠，以及含 `path` 的網址。最多等待 2 分鐘；若你尚未回覆，會回傳 `pending_approval`，代理程式之後可以再呼叫 `forwards_list` 查詢。 |
 | `ports_unforward` | `ports[]` 或 `all` | 關閉本工作階段的轉發。絕不會關閉屬於其他工作階段的連接埠。 |
 | `forwards_list` | 無 | 目前作用中的轉發，含來源（代理程式、自動或手動）、啟用時間與位元組數。其他工作階段的轉發會標示出來，本工作階段無法關閉它們。 |
