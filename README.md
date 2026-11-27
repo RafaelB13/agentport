@@ -475,7 +475,7 @@ The agent sees these tools through the MCP server on the server.
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `agentport_status` | none | **Available now.** The tunnel state, the agentport version, and whether a newer stable release exists (then it recommends `agentport upgrade`). |
-| `ports_list` | `include_system?`, `only_user?` | Listening TCP ports on the server: port, bind address, protocol, PID, process, a short command line, and whether a forward already exists. |
+| `ports_list` | `include_system?`, `only_user?` | Listening TCP ports on the server: port, bind address, PID, process, a short command line, a display name (the compose service, the container, or the project and framework, such as `db (shop)` or `site · Next.js`), the container's image and compose labels when Docker or Podman publishes the port, and whether a forward already exists. |
 | `ports_forward` | `reason`, `group?`, `ports[]` of `{remote_port, label?, path?}` | Asks for your approval as one batch request. For each port it returns the state (`active`, `pending_approval`, `denied`, `skipped`), the local port actually used, and the URL with `path`. It waits up to 2 minutes; if you have not answered, it returns `pending_approval`, and the agent can check `forwards_list` later. |
 | `ports_unforward` | `ports[]` or `all` | Closes the forwards of this session. It never closes a port that belongs to another session. |
 | `forwards_list` | none | Active forwards with their origin (agent, automatic or manual), the time active, and bytes. Forwards of other sessions are marked as such and cannot be closed from this session. |

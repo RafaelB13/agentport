@@ -204,6 +204,65 @@ func TestPortsListMergesForwardedAndHidesSshd(t *testing.T) {
 	}
 }
 
+func TestPortsListNamesContainersAndProjects(t *testing.T) {
+	bridge := newFakeBridge(t)
+	session, _ := portsSession(t, bridge, func(context.Context, portscan.Options) ([]portscan.Listener, error) {
+		return []portscan.Listener{
+			{Port: 3000, Bind: "127.0.0.1", PID: 42, Process: "node", Cmdline: "node node_modules/.bin/next dev",
+				Cwd: "/home/dev/site", Project: "site", ProjectDir: "/home/dev/site", Framework: "Next.js", DisplayName: "site · Next.js"},
+			{Port: 15432, Bind: "0.0.0.0", PID: 900, Process: "docker-proxy", Container: "shop-db-1", ContainerID: "8dfafdbc3a40",
+				Image: "postgres:16", ContainerPort: "5432/tcp", ComposeProject: "shop", ComposeService: "db",
+				ComposeDir: "/home/dev/shop", Engine: "docker", Framework: "PostgreSQL"},
+			{Port: 8080, Bind: "127.0.0.1", PID: 43, Process: "python3"},
+		}, nil
+	})
+	text, isErr := callText(t, session, "ports_list", map[string]any{})
+	if isErr {
+		t.Fatalf("error: %s", text)
+	}
+	var body struct {
+		Ports []ListEntry `json:"ports"`
+	}
+	if err := json.Unmarshal([]byte(text), &body); err != nil {
+		t.Fatalf("decode %s: %v", text, err)
+	}
+	if len(body.Ports) != 3 {
+		t.Fatalf("ports = %+v", body.Ports)
+	}
+	site, db, plain := body.Ports[0], body.Ports[1], body.Ports[2]
+	if site.DisplayName != "site · Next.js" || site.Project != "site" || site.Framework != "Next.js" || site.ProjectDir != "/home/dev/site" {
+		t.Errorf("site = %+v", site)
+	}
+	// The scan left DisplayName empty: ListPorts names it with the same rule.
+	if db.DisplayName != "db (shop)" || db.Container != "shop-db-1" || db.Image != "postgres:16" || db.ContainerPort != "5432/tcp" ||
+		db.ComposeProject != "shop" || db.ComposeService != "db" || db.ComposeDir != "/home/dev/shop" || db.Engine != "docker" ||
+		db.ContainerID != "8dfafdbc3a40" || db.Process != "docker-proxy" {
+		t.Errorf("db = %+v", db)
+	}
+	if plain.DisplayName != "python3" || strings.Contains(text, `"image":""`) {
+		t.Errorf("plain = %+v; empty fields must be left out of %s", plain, text)
+	}
+}
+
+func TestPortsListDescriptionNamesTheNewFields(t *testing.T) {
+	bridge := newFakeBridge(t)
+	session, _ := portsSession(t, bridge, nil)
+	list, err := session.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range list.Tools {
+		if tool.Name != "ports_list" {
+			continue
+		}
+		for _, must := range []string{"display_name", "image", "compose", "framework"} {
+			if !strings.Contains(tool.Description, must) {
+				t.Errorf("ports_list description does not mention %q: %q", must, tool.Description)
+			}
+		}
+	}
+}
+
 func TestPortsListStillWorksWhenCompanionIsOffline(t *testing.T) {
 	bridge := newFakeBridge(t)
 	bridge.setOffline(true)

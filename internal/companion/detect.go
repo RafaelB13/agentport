@@ -90,15 +90,28 @@ func (d *RemoteDetector) scan(ctx context.Context) ([]ports.DetectedPort, error)
 	return parseRemotePorts(output, d.ExcludePorts)
 }
 
-// remoteListener mirrors the entries of `agentport ports --json` on the server.
+// remoteListener mirrors the entries of `agentport ports --json` on the server
+// (mcpserver.ListEntry). The naming fields are empty from an older server.
 type remoteListener struct {
-	Port    int    `json:"port"`
-	Bind    string `json:"bind"`
-	PID     int    `json:"pid"`
-	Process string `json:"process"`
-	Cmdline string `json:"cmdline"`
-	User    string `json:"user"`
-	Cwd     string `json:"cwd"`
+	Port           int    `json:"port"`
+	Bind           string `json:"bind"`
+	DisplayName    string `json:"display_name"`
+	PID            int    `json:"pid"`
+	Process        string `json:"process"`
+	Cmdline        string `json:"cmdline"`
+	User           string `json:"user"`
+	Cwd            string `json:"cwd"`
+	Container      string `json:"container"`
+	ContainerID    string `json:"container_id"`
+	Image          string `json:"image"`
+	ContainerPort  string `json:"container_port"`
+	ComposeProject string `json:"compose_project"`
+	ComposeService string `json:"compose_service"`
+	ComposeDir     string `json:"compose_dir"`
+	Engine         string `json:"engine"`
+	Project        string `json:"project"`
+	ProjectDir     string `json:"project_dir"`
+	Framework      string `json:"framework"`
 }
 
 // parseRemotePorts reads the output of `agentport ports --json` and drops the
@@ -118,8 +131,11 @@ func parseRemotePorts(output []byte, exclude []int) ([]ports.DetectedPort, error
 		if l.Port < 1 || l.Port > 65535 || slices.Contains(exclude, l.Port) {
 			continue
 		}
-		listed = append(listed, ports.DetectedPort{Port: l.Port, Bind: l.Bind, PID: l.PID, Process: l.Process,
-			Cmdline: l.Cmdline, User: l.User, Cwd: l.Cwd})
+		listed = append(listed, ports.DetectedPort{Port: l.Port, Bind: l.Bind, DisplayName: l.DisplayName, PID: l.PID,
+			Process: l.Process, Cmdline: l.Cmdline, User: l.User, Cwd: l.Cwd, Container: l.Container,
+			ContainerID: l.ContainerID, Image: l.Image, ContainerPort: l.ContainerPort, ComposeProject: l.ComposeProject,
+			ComposeService: l.ComposeService, ComposeDir: l.ComposeDir, Engine: l.Engine, Project: l.Project,
+			ProjectDir: l.ProjectDir, Framework: l.Framework})
 	}
 	slices.SortFunc(listed, func(a, b ports.DetectedPort) int { return a.Port - b.Port })
 	return listed, nil

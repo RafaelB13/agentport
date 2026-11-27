@@ -1,0 +1,41 @@
+[
+  {
+    "Id": "8dfafdbc3a40b2c9c0a8e3e9f6d7c1b2a3f4e5d6c7b8a9f0e1d2c3b4a5f6e7d8",
+    "Names": ["/shop-db-1"],
+    "Image": "postgres:16",
+    "ImageID": "sha256:0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
+    "Command": "docker-entrypoint.sh postgres",
+    "Labels": {
+      "com.docker.compose.project": "shop",
+      "com.docker.compose.service": "db",
+      "com.docker.compose.project.working_dir": "/home/dev/shop",
+      "com.docker.compose.project.config_files": "/home/dev/shop/compose.yaml,/home/dev/shop/compose.override.yaml"
+    },
+    "Ports": [
+      {"IP": "0.0.0.0", "PrivatePort": 5432, "PublicPort": 15432, "Type": "tcp"},
+      {"IP": "::", "PrivatePort": 5432, "PublicPort": 15432, "Type": "tcp"}
+    ],
+    "State": "running",
+    "HostConfig": {"NetworkMode": "shop_default"}
+  },
+  {
+    "Id": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809",
+    "Names": ["/cache"],
+    "Image": "redis:7-alpine",
+    "Labels": {},
+    "Ports": [
+      {"IP": "127.0.0.1", "PrivatePort": 6379, "PublicPort": 6379, "Type": "tcp"},
+      {"PrivatePort": 6380, "Type": "tcp"}
+    ],
+    "State": "running"
+  },
+  {
+    "Id": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+    "Names": ["/hostnet-api"],
+    "Image": "ghcr.io/acme/api:1.4.2",
+    "Labels": {"com.docker.compose.project": "acme", "com.docker.compose.service": "api"},
+    "Ports": [],
+    "State": "running",
+    "HostConfig": {"NetworkMode": "host"}
+  }
+]
