@@ -61,7 +61,8 @@ func registerPortTools(s *mcp.Server, t *PortTools) {
 		Description: "Lists the TCP ports this server is listening on, with a display_name for each (the compose service, the " +
 			"container, or the project and framework, such as \"db (shop)\" or \"site · Next.js\"), the owning process, a short " +
 			"command line, the user, the working directory, the container if any (name, image, compose project and service, " +
-			"container port), the project and framework detected, and whether the port is already forwarded to the user's machine. " +
+			"container port), the project and framework detected, the owner's cpu_percent (since the previous scan) and mem_bytes " +
+			"when readable, and whether the port is already forwarded to the user's machine. " +
 			"Use it to find the port of a server you just started, or to see what is running; display_name is a good label for " +
 			"ports_forward. System services are hidden unless include_system is true.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listInput) (*mcp.CallToolResult, any, error) {
@@ -102,24 +103,28 @@ type ListEntry struct {
 	Port int    `json:"port"`
 	Bind string `json:"bind"`
 	// DisplayName names the port when it has no label: see portscan.DisplayName.
-	DisplayName    string        `json:"display_name,omitempty"`
-	PID            int           `json:"pid,omitempty"`
-	Process        string        `json:"process,omitempty"`
-	Cmdline        string        `json:"cmdline,omitempty"`
-	User           string        `json:"user,omitempty"`
-	Container      string        `json:"container,omitempty"`
-	ContainerID    string        `json:"container_id,omitempty"`
-	Image          string        `json:"image,omitempty"`
-	ContainerPort  string        `json:"container_port,omitempty"`
-	ComposeProject string        `json:"compose_project,omitempty"`
-	ComposeService string        `json:"compose_service,omitempty"`
-	ComposeDir     string        `json:"compose_dir,omitempty"`
-	Engine         string        `json:"engine,omitempty"`
-	Project        string        `json:"project,omitempty"`
-	ProjectDir     string        `json:"project_dir,omitempty"`
-	Framework      string        `json:"framework,omitempty"`
-	Cwd            string        `json:"cwd,omitempty"`
-	Forwarded      *ForwardedRef `json:"forwarded,omitempty"`
+	DisplayName    string `json:"display_name,omitempty"`
+	PID            int    `json:"pid,omitempty"`
+	Process        string `json:"process,omitempty"`
+	Cmdline        string `json:"cmdline,omitempty"`
+	User           string `json:"user,omitempty"`
+	Container      string `json:"container,omitempty"`
+	ContainerID    string `json:"container_id,omitempty"`
+	Image          string `json:"image,omitempty"`
+	ContainerPort  string `json:"container_port,omitempty"`
+	ComposeProject string `json:"compose_project,omitempty"`
+	ComposeService string `json:"compose_service,omitempty"`
+	ComposeDir     string `json:"compose_dir,omitempty"`
+	Engine         string `json:"engine,omitempty"`
+	Project        string `json:"project,omitempty"`
+	ProjectDir     string `json:"project_dir,omitempty"`
+	Framework      string `json:"framework,omitempty"`
+	Cwd            string `json:"cwd,omitempty"`
+	// CPUPercent is the owner's CPU share since the previous scan (percent of
+	// one core), absent on the first scan; MemBytes its resident memory.
+	CPUPercent *float64      `json:"cpu_percent,omitempty"`
+	MemBytes   int64         `json:"mem_bytes,omitempty"`
+	Forwarded  *ForwardedRef `json:"forwarded,omitempty"`
 }
 
 // ForwardedRef says a port is already forwarded, and where.
@@ -162,7 +167,7 @@ func listEntry(l portscan.Listener) ListEntry {
 		Cmdline: shortCmdline(l.Cmdline), User: l.User, Container: l.Container, ContainerID: l.ContainerID,
 		Image: l.Image, ContainerPort: l.ContainerPort, ComposeProject: l.ComposeProject, ComposeService: l.ComposeService,
 		ComposeDir: l.ComposeDir, Engine: l.Engine, Project: l.Project, ProjectDir: l.ProjectDir, Framework: l.Framework,
-		Cwd: l.Cwd}
+		Cwd: l.Cwd, CPUPercent: l.CPUPercent, MemBytes: l.MemBytes}
 }
 
 // MarkForwarded sets Forwarded on every entry whose port is forwarded.

@@ -523,6 +523,9 @@ func publisher(containers []containerInfo, port int, bind string) (containerInfo
 func fillContainer(l *Listener, c containerInfo, p *publishedPort) {
 	l.Container = c.Name
 	l.ContainerID = shortID(c.ID)
+	if isContainerID(c.ID) {
+		l.fullID = c.ID
+	}
 	l.Image = c.Image
 	l.Engine = c.Engine
 	l.ComposeProject = c.Labels[labelComposeProject]

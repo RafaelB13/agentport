@@ -25,6 +25,13 @@
 // their command line shows. DisplayName picks the name to show from all that.
 // A missing engine, a denied socket or a timeout leaves the fields empty.
 //
+// Last, the scan reads what each owner uses (usage.go): the container's cgroup
+// or the listening process (procfs on Linux, one ps call on macOS) gives the
+// resident memory and the CPU time, and the CPU share is the CPU time used
+// since the previous scan of the same process or container. The first scan
+// has memory only; KeepUsageSamples keeps the samples of a short-lived
+// process in a file.
+//
 // The package is self-contained: it imports nothing from the rest of the
 // repository.
 package portscan

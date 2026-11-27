@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { EmptyState, ListCard } from './common'
 import { ProcessDetails } from './details'
 import { ServiceBadges } from './service-badges'
+import { UsageText } from './usage-text'
 
 // DetectedPorts lists the server's listening ports that no forward uses yet.
 export function DetectedPorts() {
@@ -75,6 +76,7 @@ export function DetectedPorts() {
                     )}
                   </div>
                   <div className="flex items-center gap-0.5">
+                    <UsageText info={p} />
                     <Button
                       variant="outline"
                       size="sm"

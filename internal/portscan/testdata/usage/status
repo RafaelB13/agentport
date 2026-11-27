@@ -1,0 +1,12 @@
+Name:	node
+Umask:	0022
+State:	S (sleeping)
+Tgid:	4321
+Pid:	4321
+PPid:	1
+VmPeak:	 1210560 kB
+VmSize:	 1143768 kB
+VmHWM:	   90112 kB
+VmRSS:	   84236 kB
+RssAnon:	   51200 kB
+Threads:	11

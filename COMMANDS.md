@@ -377,6 +377,12 @@ agentport unforward --all [--profile NOME]
   1,5 s de limite); senão o projeto da pasta de trabalho e o framework da linha
   de comando (`site · Next.js`); senão o nome do processo. Sem Docker, sem
   permissão no socket ou com o daemon lento, os campos do container ficam vazios.
+- `cpu_percent` e `mem_bytes` no `--json` dizem quanto o dono da porta usa: o
+  cgroup do container ou, senão, o processo que escuta (sem os filhos). A CPU é
+  a fatia de um núcleo desde a execução anterior, que fica guardada em
+  `usage-samples.json` na pasta de cache do agentport; a primeira execução só
+  traz a memória. No macOS a memória e a CPU vêm do `ps`; containers do Docker
+  Desktop rodam numa VM e ficam sem esses números.
 - `approve --all` aprova todas as portas do pedido; `--port N` aprova só essa e
   pula as demais. Se a porta local estiver ocupada, outra livre é usada e o
   resultado diz qual.
