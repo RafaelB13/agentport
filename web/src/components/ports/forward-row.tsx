@@ -12,13 +12,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { remoteProcessName } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { usePanel } from '@/lib/panel'
+import { serviceName } from '@/lib/service'
 import type { Forward } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { PortRoute } from './common'
 import { ForwardDetails } from './details'
+import { ServiceBadges } from './service-badges'
 
 export interface ForwardRowProps {
   forward: Forward
@@ -83,7 +84,8 @@ export function ForwardRow(props: ForwardRowProps) {
   const { t } = useI18n()
   const panel = usePanel()
   const leaving = panel.leaving.has(f.remote_port)
-  const name = f.label || remoteProcessName(panel.portInfo.get(f.remote_port)) || t('No name')
+  const info = panel.portInfo.get(f.remote_port)
+  const name = f.label || serviceName(info) || t('No name')
   const href = f.url + (f.path || '')
 
   return (
@@ -132,6 +134,7 @@ export function ForwardRow(props: ForwardRowProps) {
                 </span>
               </Tip>
             )}
+            <ServiceBadges info={info} className="hidden shrink sm:inline-flex" />
             <span className="hidden shrink-0 items-center gap-1 lg:flex">
               <ForwardBadges forward={f} />
             </span>

@@ -125,3 +125,55 @@ func TestParseSocketLink(t *testing.T) {
 		}
 	}
 }
+
+func TestScanProcReadsContainerCgroups(t *testing.T) {
+	const id = "8dfafdbc3a40b2c9c0a8e3e9f6d7c1b2a3f4e5d6c7b8a9f0e1d2c3b4a5f6e7d8"
+	write := func(root, rel, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, rel)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, rel), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setup := func(self string) string {
+		root := copyFixtureProc(t)
+		link(t, root, "4321/fd/3", "socket:[1001]")
+		link(t, root, "5555/fd/3", "socket:[2002]")
+		write(root, "4321/cgroup", "0::/system.slice/docker-"+id+".scope\n")
+		write(root, "5555/cgroup", "0::/user.slice/user-1000.slice/session-2.scope\n")
+		if self != "" {
+			write(root, "self/cgroup", self)
+		}
+		return root
+	}
+
+	got, err := scanProc(context.Background(), setup(""), fakeUsers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range got {
+		switch l.PID {
+		case 4321:
+			if l.ContainerID != id[:12] || l.Engine != "docker" {
+				t.Errorf("container process: %+v", l)
+			}
+		default:
+			if l.ContainerID != "" || l.Engine != "" {
+				t.Errorf("a process outside containers got %+v", l)
+			}
+		}
+	}
+
+	// When agentport runs in that same container, the id names nothing else.
+	got, err = scanProc(context.Background(), setup("0::/docker/"+id+"\n"), fakeUsers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range got {
+		if l.ContainerID != "" {
+			t.Errorf("our own container was reported: %+v", l)
+		}
+	}
+}

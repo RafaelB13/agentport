@@ -58,9 +58,12 @@ func registerPortTools(s *mcp.Server, t *PortTools) {
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "ports_list",
-		Description: "Lists the TCP ports this server is listening on, with the owning process, a short command line, the user, " +
-			"the container if any, and whether the port is already forwarded to the user's machine. Use it to find the port of a " +
-			"server you just started, or to see what is running. System services are hidden unless include_system is true.",
+		Description: "Lists the TCP ports this server is listening on, with a display_name for each (the compose service, the " +
+			"container, or the project and framework, such as \"db (shop)\" or \"site · Next.js\"), the owning process, a short " +
+			"command line, the user, the working directory, the container if any (name, image, compose project and service, " +
+			"container port), the project and framework detected, and whether the port is already forwarded to the user's machine. " +
+			"Use it to find the port of a server you just started, or to see what is running; display_name is a good label for " +
+			"ports_forward. System services are hidden unless include_system is true.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listInput) (*mcp.CallToolResult, any, error) {
 		return t.list(ctx, in)
 	})
@@ -93,17 +96,30 @@ func registerPortTools(s *mcp.Server, t *PortTools) {
 	})
 }
 
-// ListEntry is one port in ports_list.
+// ListEntry is one port in ports_list, and in `agentport ports --json`, which
+// the Companion reads (internal/companion/detect.go mirrors it).
 type ListEntry struct {
-	Port      int           `json:"port"`
-	Bind      string        `json:"bind"`
-	PID       int           `json:"pid,omitempty"`
-	Process   string        `json:"process,omitempty"`
-	Cmdline   string        `json:"cmdline,omitempty"`
-	User      string        `json:"user,omitempty"`
-	Container string        `json:"container,omitempty"`
-	Cwd       string        `json:"cwd,omitempty"`
-	Forwarded *ForwardedRef `json:"forwarded,omitempty"`
+	Port int    `json:"port"`
+	Bind string `json:"bind"`
+	// DisplayName names the port when it has no label: see portscan.DisplayName.
+	DisplayName    string        `json:"display_name,omitempty"`
+	PID            int           `json:"pid,omitempty"`
+	Process        string        `json:"process,omitempty"`
+	Cmdline        string        `json:"cmdline,omitempty"`
+	User           string        `json:"user,omitempty"`
+	Container      string        `json:"container,omitempty"`
+	ContainerID    string        `json:"container_id,omitempty"`
+	Image          string        `json:"image,omitempty"`
+	ContainerPort  string        `json:"container_port,omitempty"`
+	ComposeProject string        `json:"compose_project,omitempty"`
+	ComposeService string        `json:"compose_service,omitempty"`
+	ComposeDir     string        `json:"compose_dir,omitempty"`
+	Engine         string        `json:"engine,omitempty"`
+	Project        string        `json:"project,omitempty"`
+	ProjectDir     string        `json:"project_dir,omitempty"`
+	Framework      string        `json:"framework,omitempty"`
+	Cwd            string        `json:"cwd,omitempty"`
+	Forwarded      *ForwardedRef `json:"forwarded,omitempty"`
 }
 
 // ForwardedRef says a port is already forwarded, and where.
@@ -130,10 +146,23 @@ func ListPorts(ctx context.Context, scan func(context.Context, portscan.Options)
 		if onlyUser && l.User == "root" {
 			continue
 		}
-		entries = append(entries, ListEntry{Port: l.Port, Bind: l.Bind, PID: l.PID, Process: l.Process,
-			Cmdline: shortCmdline(l.Cmdline), User: l.User, Container: l.Container, Cwd: l.Cwd})
+		entries = append(entries, listEntry(l))
 	}
 	return entries, nil
+}
+
+// listEntry copies a listener into a ListEntry. A listener that was not named
+// (a test's fake scan) gets its display name here, from the same rule.
+func listEntry(l portscan.Listener) ListEntry {
+	name := l.DisplayName
+	if name == "" {
+		name = portscan.DisplayName(l)
+	}
+	return ListEntry{Port: l.Port, Bind: l.Bind, DisplayName: name, PID: l.PID, Process: l.Process,
+		Cmdline: shortCmdline(l.Cmdline), User: l.User, Container: l.Container, ContainerID: l.ContainerID,
+		Image: l.Image, ContainerPort: l.ContainerPort, ComposeProject: l.ComposeProject, ComposeService: l.ComposeService,
+		ComposeDir: l.ComposeDir, Engine: l.Engine, Project: l.Project, ProjectDir: l.ProjectDir, Framework: l.Framework,
+		Cwd: l.Cwd}
 }
 
 // MarkForwarded sets Forwarded on every entry whose port is forwarded.

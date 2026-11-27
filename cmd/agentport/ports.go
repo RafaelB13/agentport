@@ -165,13 +165,17 @@ func runPorts(args []string) error {
 		return nil
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "PORT\tBIND\tPID\tPROCESS\tUSER\tFORWARDED\tCOMMAND")
+	fmt.Fprintln(tw, "PORT\tNAME\tBIND\tPID\tPROCESS\tUSER\tFORWARDED\tCOMMAND")
 	for _, e := range entries {
 		forwarded := ""
 		if e.Forwarded != nil {
 			forwarded = e.Forwarded.URL
 		}
-		fmt.Fprintf(tw, "%d\t%s\t%d\t%s\t%s\t%s\t%s\n", e.Port, e.Bind, e.PID, e.Process, e.User, forwarded, e.Cmdline)
+		name := e.DisplayName
+		if name == "" {
+			name = "-"
+		}
+		fmt.Fprintf(tw, "%d\t%s\t%s\t%d\t%s\t%s\t%s\t%s\n", e.Port, name, e.Bind, e.PID, e.Process, e.User, forwarded, e.Cmdline)
 	}
 	return tw.Flush()
 }

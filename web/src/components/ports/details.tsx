@@ -4,10 +4,13 @@ import { errorText } from '@/lib/api'
 import { fmtDateTime, fmtDuration } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { usePanel } from '@/lib/panel'
+import { serviceFacts } from '@/lib/service'
 import type { DetectedPort, Forward, LocalHealth } from '@/lib/types'
 import { DetailList } from './common'
 
-// ProcessDetails lists what the server knows about the process on a port.
+// ProcessDetails lists what the server knows about the process on a port:
+// the raw process and command line, then the container and project facts
+// the server found.
 export function ProcessDetails({ info }: { info: DetectedPort }) {
   const { t } = useI18n()
   return (
@@ -19,6 +22,7 @@ export function ProcessDetails({ info }: { info: DetectedPort }) {
         [t('Bind'), info.bind || '-'],
         [t('Command line'), info.cmdline || '-'],
         [t('Working directory'), info.cwd || '-'],
+        ...serviceFacts(t, info).map(([label, value]): [string, string] => [label, value]),
       ]}
     />
   )

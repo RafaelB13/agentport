@@ -14,6 +14,17 @@
 // by Options, and sorted by port. Processes the caller cannot inspect keep
 // PID 0 and an empty Process instead of producing an error.
 //
+// Each listener is then named (name.go). When one may belong to a container
+// (a proxy process such as docker-proxy, rootlesskit or com.docker.backend, an
+// owner this user cannot see, or a container id in /proc/<pid>/cgroup), the
+// running containers are listed once, through the Engine API on a local
+// socket or else the docker or podman CLI, within 1.5 s and with a short
+// cache; published host ports and cgroup ids map listeners to containers, with
+// their image and compose labels. Other listeners get the project around their
+// working directory (a few stats, no directory listing) and the framework
+// their command line shows. DisplayName picks the name to show from all that.
+// A missing engine, a denied socket or a timeout leaves the fields empty.
+//
 // The package is self-contained: it imports nothing from the rest of the
 // repository.
 package portscan

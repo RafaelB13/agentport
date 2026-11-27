@@ -35,6 +35,10 @@ func scanProc(ctx context.Context, root string, username func(uid uint32) string
 		return nil, err
 	}
 
+	// A container id shared with this process is the one agentport itself runs
+	// in (cgroup v1, or v2 without a cgroup namespace): it names no other
+	// container, so it is ignored.
+	self, _ := parseCgroupContainer(readFileTrimmed(filepath.Join(root, "self", "cgroup")))
 	procs := make(map[int]procInfo)
 	names := make(map[uint32]string)
 	out := make([]Listener, 0, len(socks))
@@ -58,6 +62,9 @@ func scanProc(ctx context.Context, root string, username func(uid uint32) string
 			l.Process = info.comm
 			l.Cmdline = info.cmdline
 			l.Cwd = info.cwd
+			if info.containerID != "" && info.containerID != self {
+				l.ContainerID, l.Engine = shortID(info.containerID), info.engine
+			}
 		}
 		out = append(out, l)
 	}
@@ -153,19 +160,24 @@ func parsePID(name string) (int, bool) {
 
 // procInfo holds what the scan reads about one process.
 type procInfo struct {
-	comm    string
-	cmdline string
-	cwd     string
+	comm        string
+	cmdline     string
+	cwd         string
+	containerID string // full id when the process runs in a container
+	engine      string
 }
 
-// readProcInfo reads comm, cmdline and cwd. Unreadable files give "".
+// readProcInfo reads comm, cmdline, cwd and, from the cgroup file (readable by
+// everyone), the container the process runs in. Unreadable files give "".
 func readProcInfo(root string, pid int) procInfo {
 	dir := filepath.Join(root, strconv.Itoa(pid))
-	return procInfo{
+	info := procInfo{
 		comm:    readFileTrimmed(filepath.Join(dir, "comm")),
 		cmdline: readCmdline(filepath.Join(dir, "cmdline")),
 		cwd:     readLinkOrEmpty(filepath.Join(dir, "cwd")),
 	}
+	info.containerID, info.engine = parseCgroupContainer(readFileTrimmed(filepath.Join(dir, "cgroup")))
+	return info
 }
 
 func readFileTrimmed(path string) string {

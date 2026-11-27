@@ -372,6 +372,12 @@ agentport unforward --all [--profile NOME]
 - `ports` sem perfil lista as portas da máquina em que roda (o servidor, quando
   executado lá). Com perfil, roda a listagem no servidor por SSH e marca as
   portas que este Companion já encaminha.
+- A coluna `NAME` (e `display_name` no `--json`) diz o que roda na porta: o
+  serviço do compose (`db (shop)`) ou o container, quando a porta é publicada
+  pelo Docker ou pelo Podman (consultados pelo socket local ou pela CLI, com
+  1,5 s de limite); senão o projeto da pasta de trabalho e o framework da linha
+  de comando (`site · Next.js`); senão o nome do processo. Sem Docker, sem
+  permissão no socket ou com o daemon lento, os campos do container ficam vazios.
 - `approve --all` aprova todas as portas do pedido; `--port N` aprova só essa e
   pula as demais. Se a porta local estiver ocupada, outra livre é usada e o
   resultado diz qual.
