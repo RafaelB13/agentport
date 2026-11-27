@@ -42,12 +42,13 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useDialogs } from '@/lib/dialogs'
-import { closedReason, fmtDateTime, fmtTime, remoteProcessName } from '@/lib/format'
+import { closedReason, fmtDateTime, fmtTime } from '@/lib/format'
 import { LANG_NAMES, useI18n, type Translate } from '@/lib/i18n'
 import { LANGS } from '@/lib/language.js'
 import { ISSUES_URL, PROJECT_LABEL, PROJECT_URL } from '@/lib/links'
 import { usePanel } from '@/lib/panel'
 import { usePolicy } from '@/lib/policy'
+import { isContainer, serviceName, serviceSearchFields } from '@/lib/service'
 import type { SpotAction, SpotItem, Tab, Tone } from '@/lib/spotlight'
 import { themeLabel, useTheme, type ThemeChoice } from '@/lib/theme'
 import type { Forward, PendingRequest } from '@/lib/types'
@@ -104,8 +105,7 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
     for (const f of panel.forwards) {
       const port = f.remote_port
       const info = panel.portInfo.get(port)
-      const process = remoteProcessName(info)
-      const name = f.label || process || t('No name')
+      const name = f.label || serviceName(info) || t('No name')
       const href = f.url + (f.path || '')
       const owners = (f.owners || []).filter((o) => o !== 'user')
       const actions: SpotAction[] = [
@@ -146,7 +146,7 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
         icon: ArrowLeftRight,
         tone: f.state === 'active' ? 'emerald' : 'brand',
         meta: ':' + port,
-        fields: [name, ':' + port, href, 'localhost:' + f.local_port, ...owners, f.group || '', process, info?.cmdline || '', f.path || ''],
+        fields: [name, ':' + port, href, 'localhost:' + f.local_port, ...owners, f.group || '', f.path || '', ...serviceSearchFields(info)],
         port,
         actions,
         data: { kind: 'port', forward: f, info },
@@ -202,7 +202,11 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
     // Detected on the server: Enter forwards the port, like "Open port" in
     // the Detected tab.
     for (const p of panel.detected) {
-      const name = p.process || t('Unknown process')
+      const name = serviceName(p) || t('Unknown process')
+      // A container is better described by its image than by its proxy's command line.
+      const about = isContainer(p)
+        ? [p.image, p.container].filter(Boolean).join(' · ')
+        : p.cmdline || [p.bind, p.user].filter(Boolean).join(' · ')
       const actions: SpotAction[] = [
         {
           id: 'open',
@@ -220,12 +224,12 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
         id: 'det:' + p.port,
         group: 'det',
         title: name,
-        subtitle: p.cmdline || [p.bind, p.user].filter(Boolean).join(' · '),
+        subtitle: about,
         monoSubtitle: true,
         icon: Radar,
         tone: 'sky',
         meta: ':' + p.port,
-        fields: [name, ':' + p.port, p.cmdline || '', p.user || '', p.bind, p.cwd || ''],
+        fields: [name, ':' + p.port, p.user || '', p.bind, ...serviceSearchFields(p)],
         port: p.port,
         actions,
         data: { kind: 'detected', port: p },
@@ -234,7 +238,8 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
 
     // Closed ports, newest first: Enter reopens with the same settings.
     ;[...panel.closed].reverse().forEach((c, index) => {
-      const name = c.label || remoteProcessName(panel.portInfo.get(c.remote_port)) || t('No name')
+      const info = panel.portInfo.get(c.remote_port)
+      const name = c.label || serviceName(info) || t('No name')
       const reason = closedReason(t, c.reason)
       items.push({
         id: 'closed:' + c.remote_port + ':' + c.closed_at,

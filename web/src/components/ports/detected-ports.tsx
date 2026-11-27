@@ -5,9 +5,11 @@ import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useI18n } from '@/lib/i18n'
 import { usePanel } from '@/lib/panel'
+import { isContainer, serviceName } from '@/lib/service'
 import { cn } from '@/lib/utils'
 import { EmptyState, ListCard } from './common'
 import { ProcessDetails } from './details'
+import { ServiceBadges } from './service-badges'
 
 // DetectedPorts lists the server's listening ports that no forward uses yet.
 export function DetectedPorts() {
@@ -39,22 +41,36 @@ export function DetectedPorts() {
         <ScrollArea className="min-h-0 flex-1">
           {list.map((p) => {
             const open = expanded.has(p.port)
+            const name = serviceName(p)
+            // The raw process stays visible when the name is something else.
+            const process = p.process && p.process !== name ? p.process : ''
+            const container = isContainer(p)
+            const detail = container
+              ? [p.container, p.container_port && '→ ' + p.container_port].filter(Boolean).join(' ')
+              : p.cmdline || ''
             return (
               <div key={p.port} className="border-b last:border-b-0">
                 <div className="grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 hover:bg-muted/30 sm:px-4 md:grid-cols-[5.5rem_minmax(10rem,15rem)_minmax(0,1fr)_auto] md:gap-x-4">
                   <span className="font-mono text-sm font-semibold tabular-nums">:{p.port}</span>
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold" title={p.process}>
-                      {p.process || t('Unknown process')}
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="min-w-0 truncate text-sm font-semibold" title={name}>
+                        {name || t('Unknown process')}
+                      </span>
+                      <ServiceBadges info={p} className="shrink md:hidden" />
                     </div>
                     <div className="break-words font-mono text-[13px] text-muted-foreground sm:truncate">
-                      {[p.bind, p.user].filter(Boolean).join(' · ')}
+                      {[process, p.bind, p.user].filter(Boolean).join(' · ')}
                     </div>
                   </div>
-                  <div className="hidden min-w-0 md:block">
-                    {p.cmdline && (
-                      <Tip side="top" label={<span className="block max-w-xl break-all font-mono">{p.cmdline}</span>}>
-                        <p className="truncate font-mono text-[13px] text-muted-foreground">{p.cmdline}</p>
+                  <div className="hidden min-w-0 items-center gap-2 md:flex">
+                    <ServiceBadges info={p} className="shrink-0" />
+                    {detail && (
+                      <Tip
+                        side="top"
+                        label={<span className="block max-w-xl break-all font-mono">{p.cmdline || detail}</span>}
+                      >
+                        <p className="min-w-0 truncate font-mono text-[13px] text-muted-foreground">{detail}</p>
                       </Tip>
                     )}
                   </div>

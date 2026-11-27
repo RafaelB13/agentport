@@ -61,11 +61,25 @@ export interface PortsState {
 export interface DetectedPort {
   port: number
   bind: string
+  // display_name is the server's name for the port: the compose service, the
+  // container, or the project and framework (portscan.DisplayName).
+  display_name?: string
   pid?: number
   process?: string
   cmdline?: string
   user?: string
   cwd?: string
+  container?: string
+  container_id?: string
+  image?: string
+  container_port?: string
+  compose_project?: string
+  compose_service?: string
+  compose_dir?: string
+  engine?: string
+  project?: string
+  project_dir?: string
+  framework?: string
   forwarded: boolean
   local_port?: number
 }
