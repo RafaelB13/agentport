@@ -21,14 +21,20 @@ import (
 
 // PanelSettings are the per-profile panel choices the Companion acts on.
 // AutoOpen opens the panel when a request arrives and no panel tab is open;
-// Notify sends a desktop notification for each such request.
+// Notify sends a desktop notification for each such request. NamedAddresses
+// gives each forward a named address (http://site.<profile>.localhost) served by
+// the bridge's proxy; RewriteHost makes the proxy send Host: localhost:<port>.
 type PanelSettings struct {
-	AutoOpen bool `json:"auto_open"`
-	Notify   bool `json:"notify"`
+	AutoOpen       bool `json:"auto_open"`
+	Notify         bool `json:"notify"`
+	NamedAddresses bool `json:"named_addresses"`
+	RewriteHost    bool `json:"rewrite_host"`
 }
 
 // DefaultPanelSettings is what a profile gets before anyone changes it.
-func DefaultPanelSettings() PanelSettings { return PanelSettings{AutoOpen: true, Notify: true} }
+func DefaultPanelSettings() PanelSettings {
+	return PanelSettings{AutoOpen: true, Notify: true, NamedAddresses: true}
+}
 
 func panelSettingsPath(profile string) (string, error) {
 	if !validProfileName(profile) {

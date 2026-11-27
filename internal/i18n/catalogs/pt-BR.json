@@ -110,5 +110,22 @@
   "Companion %q did not stop in time and was killed.": "Companion %q não parou a tempo e foi encerrado à força.",
   "Run the local bridge on its own, or stop it (internal)": "Executa o bridge local sozinho, ou para o bridge (interno)",
   "Runs the local bridge without a Companion. It is used internally; the Companion\nstarts the bridge for you and stops it when no Companion uses it any more.\n\"bridge stop\" stops a bridge that is still running. It refuses while a Companion\nuses the bridge, unless --force is given.": "Executa o bridge local sem um Companion. É de uso interno; o Companion inicia o\nbridge para você e o para quando nenhum Companion o usa mais.\n\"bridge stop\" para um bridge que ainda esteja rodando. Ele se recusa enquanto um\nCompanion usar o bridge, a menos que --force seja informado.",
-  "bridge stopped": "bridge parado"
+  "bridge stopped": "bridge parado",
+  "No Companion has open ports right now.": "Nenhum Companion tem portas abertas agora.",
+  "No address here": "Nenhum endereço aqui",
+  "No named addresses are open.": "Nenhum endereço nomeado está aberto.",
+  "No ports are open in %s right now.": "Nenhuma porta está aberta em %s agora.",
+  "No running Companion uses %s.": "Nenhum Companion em execução usa %s.",
+  "Nothing answers on 127.0.0.1:%d, the local end of this forward. Open the port again in the agentport panel, or check that its server is running.": "Nada responde em 127.0.0.1:%d, a ponta local deste encaminhamento. Abra a porta de novo no painel do agentport ou confira se o servidor dela está rodando.",
+  "Open addresses": "Endereços abertos",
+  "Pick one of the addresses open in %s.": "Escolha um dos endereços abertos em %s.",
+  "Port closed": "Porta fechada",
+  "Print optional /etc/hosts lines for the named addresses": "Mostrar linhas opcionais do /etc/hosts para os endereços nomeados",
+  "Prints /etc/hosts lines that map every current named address\n(http://<name>.<profile>.localhost) to 127.0.0.1 and ::1. Chrome, Firefox, curl and\nmacOS resolve *.localhost on their own, so this is only for a program whose resolver\ndoes not. agentport never edits /etc/hosts: add the lines yourself (it needs sudo)\nand run the command again when names change.": "Mostra linhas do /etc/hosts que apontam cada endereço nomeado atual\n(http://<nome>.<perfil>.localhost) para 127.0.0.1 e ::1. Chrome, Firefox, curl e o\nmacOS resolvem *.localhost sozinhos, então isto só serve para um programa cujo\nresolvedor não faz isso. O agentport nunca edita o /etc/hosts: adicione as linhas\nvocê mesmo (exige sudo) e rode o comando de novo quando os nomes mudarem.",
+  "The port :%d is closed.": "A porta :%d está fechada.",
+  "There is no address named %s in %s.": "Não há endereço chamado %s em %s.",
+  "These are the named addresses of the ports agentport forwards to this machine.": "Estes são os endereços nomeados das portas que o agentport encaminha para esta máquina.",
+  "agentport named addresses: add these lines to /etc/hosts yourself (sudo). Browsers do not need them.": "endereços nomeados do agentport: adicione estas linhas ao /etc/hosts você mesmo (sudo). Navegadores não precisam delas.",
+  "named addresses: http://<name>.<profile>.localhost%s (%s)": "endereços nomeados: http://<nome>.<perfil>.localhost%s (%s)",
+  "named addresses: not available (%s)": "endereços nomeados: indisponíveis (%s)"
 }

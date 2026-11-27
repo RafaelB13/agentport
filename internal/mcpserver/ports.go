@@ -69,7 +69,9 @@ func registerPortTools(s *mcp.Server, t *PortTools) {
 		Description: "Makes ports of this server reachable from the user's machine. Call it right after you start a server and confirm " +
 			"it is listening (ports_list shows it). Give a reason in plain words: the user reads it in the AgentPort panel and " +
 			"approves or refuses the whole batch there. The call waits up to 2 minutes for that decision. Each result has a state: " +
-			"active (with local_port and url, which already include the path; tell the user to open that url), pending_approval " +
+			"active (with local_port, url and, when the user's named addresses are on, name and named_url such as " +
+			"http://site.myserver.localhost:47080; both urls already include the path; tell the user to open named_url when it is " +
+			"present, otherwise url), pending_approval " +
 			"(the user has not decided yet; check forwards_list later), denied or skipped. You never choose local ports, and you " +
 			"cannot stop processes on the user's machine. When the server stops, call ports_unforward for its ports.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in forwardInput) (*mcp.CallToolResult, any, error) {
@@ -85,9 +87,11 @@ func registerPortTools(s *mcp.Server, t *PortTools) {
 	})
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "forwards_list",
-		Description: "Lists the ports currently forwarded to the user's machine, with the local URL, label, origin (agent or manual), " +
-			"the owners (this session, other sessions by agent name, or the user), whether this session owns them, and uptime. " +
-			"Use it to check whether a pending_approval request was decided.",
+		Description: "Lists the ports currently forwarded to the user's machine, with the local URL, the named address (name and " +
+			"named_url, such as http://site.myserver.localhost:47080, when the user's named addresses are on), label, origin " +
+			"(agent or manual), the owners (this session, other sessions by agent name, or the user), whether this session owns " +
+			"them, and uptime. Give the user named_url when it is present, otherwise url. Use it to check whether a " +
+			"pending_approval request was decided.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
 		return t.listForwards(ctx)
 	})
@@ -110,6 +114,7 @@ type ListEntry struct {
 type ForwardedRef struct {
 	LocalPort int    `json:"local_port"`
 	URL       string `json:"url"`
+	NamedURL  string `json:"named_url,omitempty"`
 	Mine      bool   `json:"mine"`
 }
 
@@ -144,7 +149,7 @@ func MarkForwarded(entries []ListEntry, forwards []portsproto.ForwardInfo) {
 	}
 	for i := range entries {
 		if f, ok := byRemote[entries[i].Port]; ok {
-			entries[i].Forwarded = &ForwardedRef{LocalPort: f.LocalPort, URL: f.URL, Mine: f.Mine}
+			entries[i].Forwarded = &ForwardedRef{LocalPort: f.LocalPort, URL: f.URL, NamedURL: f.NamedURL, Mine: f.Mine}
 		}
 	}
 }

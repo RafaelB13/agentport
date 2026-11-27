@@ -235,6 +235,16 @@ default), 1h, or pin (kept until you close it).`),
 			details: i18n.T(`Lists the forwarded ports of a server, with the local port, state, origin and owners.`),
 		},
 		{
+			name: "hosts", group: groupCompanion, run: runHosts,
+			summary: i18n.T("Print optional /etc/hosts lines for the named addresses"),
+			usage:   []string{"agentport hosts"},
+			details: i18n.T(`Prints /etc/hosts lines that map every current named address
+(http://<name>.<profile>.localhost) to 127.0.0.1 and ::1. Chrome, Firefox, curl and
+macOS resolve *.localhost on their own, so this is only for a program whose resolver
+does not. agentport never edits /etc/hosts: add the lines yourself (it needs sudo)
+and run the command again when names change.`),
+		},
+		{
 			name: "unforward", group: groupCompanion, run: runUnforward,
 			summary: i18n.T("Close forwarded ports, whoever opened them"),
 			usage:   []string{"agentport unforward <remote-port...> [--profile NAME]", "agentport unforward --all [--profile NAME]"},

@@ -46,9 +46,24 @@ type PortManager struct {
 	stateFile   string
 }
 
+// PortManagerOptions configures NewPortManagerWith.
+type PortManagerOptions struct {
+	OnError func(error)
+	// NamedURL builds a forward's named address (NamedAddresses.URL). Nil
+	// leaves forwards without named URLs.
+	NamedURL func(name, path string) string
+}
+
 // NewPortManager builds the port layer for profile. Forwards persisted by an
 // earlier run are restored as reserved; they open once a tunnel is up.
 func NewPortManager(profile Profile, onError func(error)) (*PortManager, error) {
+	return NewPortManagerWith(profile, PortManagerOptions{OnError: onError})
+}
+
+// NewPortManagerWith is NewPortManager with named addresses: forwards without a
+// label are named after the process the last server scan saw on their port.
+func NewPortManagerWith(profile Profile, options PortManagerOptions) (*PortManager, error) {
+	onError := options.OnError
 	if err := profile.Validate(); err != nil {
 		return nil, err
 	}
@@ -67,6 +82,7 @@ func NewPortManager(profile Profile, onError func(error)) (*PortManager, error) 
 	} else {
 		fwd = forward.NewPerProcess("ssh", profile.Destination, nil)
 	}
+	detector := &RemoteDetector{Destination: profile.Destination, ControlPath: controlPath, ExcludePorts: []int{profile.RemotePort}}
 	store, err := ports.NewStore(ports.Options{
 		Profile:   profile.Name,
 		Forwarder: fwd,
@@ -74,7 +90,9 @@ func NewPortManager(profile Profile, onError func(error)) (*PortManager, error) 
 		Save: func(records []ports.Record) error {
 			return writePrivateJSON(stateFile, profile.Name+".ports-", records)
 		},
-		OnError: onError,
+		OnError:  onError,
+		NameHint: detector.Hint,
+		NamedURL: options.NamedURL,
 	})
 	if err != nil {
 		return nil, err
@@ -86,7 +104,6 @@ func NewPortManager(profile Profile, onError func(error)) (*PortManager, error) 
 		}
 	}
 	store.Restore(records)
-	detector := &RemoteDetector{Destination: profile.Destination, ControlPath: controlPath, ExcludePorts: []int{profile.RemotePort}}
 	return &PortManager{Store: store, Handler: ports.NewHandlerWithDetector(store, detector), ControlPath: controlPath, stateFile: stateFile}, nil
 }
 

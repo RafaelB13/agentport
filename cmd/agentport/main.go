@@ -32,6 +32,7 @@ import (
 	"github.com/rafaelb13/agentport/internal/harness"
 	"github.com/rafaelb13/agentport/internal/i18n"
 	"github.com/rafaelb13/agentport/internal/mcpserver"
+	"github.com/rafaelb13/agentport/internal/namedurl"
 	"github.com/rafaelb13/agentport/internal/paths"
 	"github.com/rafaelb13/agentport/internal/release"
 	"github.com/rafaelb13/agentport/internal/remote"
@@ -683,6 +684,7 @@ type companionDashboardStatus struct {
 	StartedAt   time.Time              `json:"started_at"`
 	Tunnel      companion.TunnelStatus `json:"tunnel"`
 	Release     release.Status         `json:"release"`
+	Named       companion.NamedStatus  `json:"named"`
 }
 
 func runCompanionService(name string, announce bool) error {
@@ -752,29 +754,69 @@ func runCompanionService(name string, announce bool) error {
 	tunnel := companion.TunnelStatus{UpdatedAt: time.Now().UTC()}
 	stop := make(chan struct{}, 1)
 	portErrors := func(err error) { logger.Error("ports: %v", err) }
-	portManager, err := companion.NewPortManager(profile, portErrors)
+	panelSettings := func() companion.PanelSettings {
+		settings, err := companion.LoadPanelSettings(profile.Name)
+		if err != nil {
+			portErrors(err)
+			return companion.DefaultPanelSettings()
+		}
+		return settings
+	}
+	// Named addresses: the bridge's proxy serves http://<name>.<profile>.localhost
+	// for each forward; this keeps its routes in step with the forwards.
+	named := &companion.NamedAddresses{
+		Profile: profile.Name, Client: control.Routes{State: state}, Settings: panelSettings,
+		OnError: func(err error) { logger.Error("%v", err) },
+	}
+	portManager, err := companion.NewPortManagerWith(profile, companion.PortManagerOptions{OnError: portErrors, NamedURL: named.URL})
 	if err != nil {
 		logger.Error("start port manager: %v", err)
 		return fmt.Errorf("start port manager: %w", err)
 	}
-	controlServer, err := companion.StartControl(profile.Name, func() any {
-		tunnelMu.RLock()
-		currentTunnel := tunnel
-		tunnelMu.RUnlock()
-		return companionDashboardStatus{
-			Profile: profile.Name, Destination: profile.Destination, Version: buildinfo.Version, StartedAt: serviceStartedAt,
-			Tunnel: currentTunnel, Release: func() release.Status {
-				releaseMu.RLock()
-				defer releaseMu.RUnlock()
-				return releaseState
-			}(),
-		}
-	}, func() {
-		select {
-		case stop <- struct{}{}:
-		default:
-		}
-	}, portManager.Handler)
+	named.Store = portManager.Store
+	controlServer, err := companion.StartControlWith(companion.ControlOptions{
+		Profile: profile.Name,
+		Status: func() any {
+			tunnelMu.RLock()
+			currentTunnel := tunnel
+			tunnelMu.RUnlock()
+			return companionDashboardStatus{
+				Profile: profile.Name, Destination: profile.Destination, Version: buildinfo.Version, StartedAt: serviceStartedAt,
+				Tunnel: currentTunnel, Release: func() release.Status {
+					releaseMu.RLock()
+					defer releaseMu.RUnlock()
+					return releaseState
+				}(),
+				Named: named.Status(),
+			}
+		},
+		Stop: func() {
+			select {
+			case stop <- struct{}{}:
+			default:
+			}
+		},
+		Ports: portManager.Handler,
+		SetSettings: func(settings companion.PanelSettings) error {
+			if err := companion.SavePanelSettings(profile.Name, settings); err != nil {
+				return err
+			}
+			named.Kick()
+			return nil
+		},
+		Named: named.Status,
+		SetProxyPort: func(port int) error {
+			if err := companion.SaveProxySettings(companion.ProxySettings{FallbackPort: port}); err != nil {
+				return err
+			}
+			if _, err := control.RebindProxy(state, namedurl.PreferredPort, port); err != nil {
+				logger.Error("move the named-address proxy: %v", err)
+				return err
+			}
+			named.Kick()
+			return nil
+		},
+	})
 	if err != nil {
 		logger.Error("start Companion control server: %v", err)
 		return fmt.Errorf("start Companion control server: %w", err)
@@ -793,22 +835,29 @@ func runCompanionService(name string, announce bool) error {
 	}
 	// A new request opens the panel when no tab is connected, as the profile's settings say.
 	autoOpen := &companion.AutoOpen{
-		URL: func() string { return companion.ViewURL(controlServer.State) },
-		Settings: func() companion.PanelSettings {
-			settings, err := companion.LoadPanelSettings(profile.Name)
-			if err != nil {
-				portErrors(err)
-				return companion.DefaultPanelSettings()
-			}
-			return settings
-		},
-		Clients: controlServer.PanelClients,
-		Open:    companion.OpenURL,
-		Notify:  companion.NotifyDesktop,
-		OnError: portErrors,
+		URL:      func() string { return companion.ViewURL(controlServer.State) },
+		Settings: panelSettings,
+		Clients:  controlServer.PanelClients,
+		Open:     companion.OpenURL,
+		Notify:   companion.NotifyDesktop,
+		OnError:  portErrors,
 	}
 	portManager.Store.SetOnPending(autoOpen.OnPending)
 	portManager.Start(ctx)
+	namedDone := make(chan struct{})
+	go func() {
+		named.Run(ctx)
+		close(namedDone)
+	}()
+	// On the way out the routes are removed from the bridge; the bridge also
+	// drops them by itself when they are not refreshed.
+	defer func() {
+		cancel()
+		select {
+		case <-namedDone:
+		case <-time.After(3 * time.Second):
+		}
+	}()
 	// The runtime state is written: a later start sees this Companion as running.
 	startReleased = true
 	releaseStart()
@@ -878,7 +927,14 @@ func runBridge() error {
 	if bootstrap.ControlToken == "" {
 		return errors.New("bridge bootstrap did not include a control token")
 	}
-	d, err := daemon.Start(bootstrap.ControlToken)
+	proxySettings, err := companion.LoadProxySettings()
+	if err != nil {
+		proxySettings = companion.DefaultProxySettings()
+	}
+	d, err := daemon.StartWith(daemon.Options{
+		ControlToken: bootstrap.ControlToken,
+		Proxy:        &daemon.ProxyConfig{Preferred: namedurl.PreferredPort, Fallback: proxySettings.FallbackPort},
+	})
 	if err != nil {
 		return fmt.Errorf("start local bridge: %w", err)
 	}
@@ -887,6 +943,11 @@ func runBridge() error {
 		defer logger.Close()
 		d.Bridge.SetLogger(logger)
 		logger.Info("bridge started: pid=%d", os.Getpid())
+		if status := d.Proxy.Status(); status.Running {
+			logger.Info("named-address proxy on port %d: %s", status.Port, strings.Join(status.Addresses, ", "))
+		} else {
+			logger.Error("named-address proxy not running: %s", status.Error)
+		}
 		defer logger.Info("bridge stopped")
 	} else {
 		fmt.Fprintf(os.Stderr, "bridge logging disabled: %v\n", logErr)
@@ -960,7 +1021,22 @@ func runDoctor() error {
 		return errors.New("bridge: unavailable (start the Companion with `agentport companion start <profile>`)")
 	}
 	fmt.Println(i18n.T("bridge: healthy at %s (PID %d)", state.Address, state.PID))
+	if info, err := control.ProxyInfo(state); err == nil {
+		if info.Status.Running {
+			fmt.Println(i18n.T("named addresses: http://<name>.<profile>.localhost%s (%s)", portSuffix(info.Status.Port), strings.Join(info.Status.Addresses, ", ")))
+		} else {
+			fmt.Println(i18n.T("named addresses: not available (%s)", info.Status.Error))
+		}
+	}
 	return nil
+}
+
+// portSuffix is ":port" unless the port is 80, which URLs leave out.
+func portSuffix(port int) string {
+	if port == 80 || port == 0 {
+		return ""
+	}
+	return ":" + strconv.Itoa(port)
 }
 
 func ensureBridge() (daemon.State, bool, error) {

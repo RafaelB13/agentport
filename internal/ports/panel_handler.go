@@ -81,6 +81,7 @@ type editBody struct {
 	Path      *string `json:"path,omitempty"`
 	LocalPort int     `json:"local_port,omitempty"`
 	Duration  string  `json:"duration,omitempty"`
+	Name      *string `json:"name,omitempty"`
 }
 
 func (h *handler) editForward(w http.ResponseWriter, r *http.Request) {
@@ -186,6 +187,7 @@ type reopenBody struct {
 	Path       string    `json:"path,omitempty"`
 	Duration   string    `json:"duration,omitempty"`
 	ClosedAt   time.Time `json:"closed_at,omitempty"`
+	Name       string    `json:"name,omitempty"`
 }
 
 func (h *handler) reopenClosed(w http.ResponseWriter, r *http.Request) {

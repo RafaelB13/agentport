@@ -110,5 +110,22 @@
   "Companion %q did not stop in time and was killed.": "Companion %q 未能及時停止，已強制終止。",
   "Run the local bridge on its own, or stop it (internal)": "單獨執行本機 bridge，或停止它（內部用）",
   "Runs the local bridge without a Companion. It is used internally; the Companion\nstarts the bridge for you and stops it when no Companion uses it any more.\n\"bridge stop\" stops a bridge that is still running. It refuses while a Companion\nuses the bridge, unless --force is given.": "在沒有 Companion 的情況下執行本機 bridge。此為內部用途；Companion 會替您啟動 bridge，並在沒有任何 Companion 使用它時將其停止。\n\"bridge stop\" 會停止仍在執行的 bridge。只要有 Companion 正在使用它，就會拒絕執行，除非加上 --force。",
-  "bridge stopped": "bridge 已停止"
+  "bridge stopped": "bridge 已停止",
+  "No Companion has open ports right now.": "目前沒有任何 Companion 開啟連接埠。",
+  "No address here": "這裡沒有位址",
+  "No named addresses are open.": "目前沒有開啟的具名位址。",
+  "No ports are open in %s right now.": "%s 目前沒有開啟的連接埠。",
+  "No running Companion uses %s.": "沒有執行中的 Companion 使用 %s。",
+  "Nothing answers on 127.0.0.1:%d, the local end of this forward. Open the port again in the agentport panel, or check that its server is running.": "127.0.0.1:%d（此轉送的本機端）沒有回應。請在 agentport 面板重新開啟連接埠，或確認它的伺服器正在執行。",
+  "Open addresses": "開啟的位址",
+  "Pick one of the addresses open in %s.": "請選擇 %s 中開啟的位址。",
+  "Port closed": "連接埠已關閉",
+  "Print optional /etc/hosts lines for the named addresses": "列出具名位址的選用 /etc/hosts 行",
+  "Prints /etc/hosts lines that map every current named address\n(http://<name>.<profile>.localhost) to 127.0.0.1 and ::1. Chrome, Firefox, curl and\nmacOS resolve *.localhost on their own, so this is only for a program whose resolver\ndoes not. agentport never edits /etc/hosts: add the lines yourself (it needs sudo)\nand run the command again when names change.": "列出 /etc/hosts 行，把目前每個具名位址\n(http://<名稱>.<設定檔>.localhost) 對應到 127.0.0.1 與 ::1。Chrome、Firefox、curl 與\nmacOS 會自行解析 *.localhost，所以這只適用於解析器做不到的程式。\nagentport 從不編輯 /etc/hosts：請自行加入這些行（需要 sudo），\n名稱變動時再執行一次此命令。",
+  "The port :%d is closed.": "連接埠 :%d 已關閉。",
+  "There is no address named %s in %s.": "找不到名為 %s 的位址（在 %s 中）。",
+  "These are the named addresses of the ports agentport forwards to this machine.": "以下是 agentport 轉送到這台電腦的連接埠的具名位址。",
+  "agentport named addresses: add these lines to /etc/hosts yourself (sudo). Browsers do not need them.": "agentport 具名位址：請自行把這些行加入 /etc/hosts（需要 sudo）。瀏覽器不需要它們。",
+  "named addresses: http://<name>.<profile>.localhost%s (%s)": "具名位址：http://<名稱>.<設定檔>.localhost%s (%s)",
+  "named addresses: not available (%s)": "具名位址：無法使用 (%s)"
 }
