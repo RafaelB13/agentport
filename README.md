@@ -17,7 +17,7 @@ already have. You decide what is opened and when it is closed.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png">
-  <img alt="agentport panel in the light theme: a server with three forwarded ports grouped under web, and one active agent session" src="docs/images/panel-light.png" width="100%">
+  <img alt="agentport panel in the light theme: an agent request for port 6006 waiting for approval, above four open ports grouped under web, mobile and no group, one of them opened by you" src="docs/images/panel-light.png" width="100%">
 </picture>
 
 **Contents**
@@ -30,6 +30,7 @@ already have. You decide what is opened and when it is closed.
 - [Server setup](#server-setup)
 - [Auto-start](#auto-start)
 - [Everyday use](#everyday-use)
+- [Use without an AI agent](#use-without-an-ai-agent)
 - [The panel](#the-panel)
 - [Terminal](#terminal)
 - [MCP tools](#mcp-tools)
@@ -194,14 +195,18 @@ agentport has three parts:
   and reconnects with a backoff of 1 to 30 seconds when the link drops.
 - **The MCP server** (`agentport mcp`), which the coding agent starts on the
   server through `stdio`. agentport registers it in the agents it finds there.
-- **The panel**, a page on your machine where you approve, see, group and close
-  the ports the agent asked for, and open a terminal to the server.
+- **The panel**, a page on your machine where you open, see, group and close
+  the ports of the server, whether you opened them or an agent asked for them,
+  approve the agent's requests, and open a terminal to the server.
 
-You can set up a server, connect to it with `ssh`, use the agent with the
-`agentport_status` tool, which reports the tunnel and whether a newer release
-exists, and ask the agent to open ports on your machine, with your approval.
+**The AI agent is optional.** The core of agentport is the Companion and the
+panel: the tunnel, the forwards and the terminal work without any agent. With
+an agent, you can also ask it to open ports on your machine, with your
+approval, and check the link with its `agentport_status` tool, which reports
+the tunnel and whether a newer release exists. Without one, you open the ports
+yourself (see [Use without an AI agent](#use-without-an-ai-agent)).
 
-> **Screenshot placeholder.** Screenshots of the panel will be added here.
+![The panel's search open over the light theme: recent items, the open ports and suggestions on the left, and the details and actions of next-server on port 3025 on the right](docs/images/panel-search.png)
 
 agentport is a fork of [AgentClip](https://github.com/wendellrocha/agentclip),
 which sends the other way (from your machine to the server). See
@@ -258,8 +263,9 @@ share a token or a tunnel.
   The reverse tunnel uses `ssh -R`, which the server refuses when forwarding is
   set to `no`. OpenSSH's default is `yes`; check the effective value with
   `sshd -T` on the server.
-- At least one supported coding agent installed (see the table below). agentport
-  does not install agents.
+- Optionally, at least one supported coding agent installed (see the table
+  below). agentport does not install agents, and it works without one (see
+  [Use without an AI agent](#use-without-an-ai-agent)).
 
 **Supported agents (harnesses)**
 
@@ -427,40 +433,122 @@ one at a time. Approved ports open on `127.0.0.1` of your machine, and the agent
 tells you the local URL. If the local port is busy, agentport uses the next free
 one and says so.
 
+## Use without an AI agent
+
+The agent is optional. The Companion, the reverse tunnel and the panel work on
+their own, so agentport is also a plain way to reach the ports of a server from
+your browser, through the SSH connection you already have.
+
+Set up the server without registering any agent integration, then open the
+panel:
+
+```bash
+agentport setup devbox --profile m2 --skip-agent
+agentport companion open m2
+```
+
+In the panel you can:
+
+- **Open a port by its number.** Press ⌘K (Ctrl+K on Windows and Linux) or
+  `/`, type the port of the server, for example `5173`, and press Enter. The
+  port opens on `127.0.0.1` of your machine, and its row shows the **You**
+  badge instead of **Agent**.
+- **Pick one of the server's ports.** The **Detected on server** tab lists the
+  listening ports with their process, user and command line; **Open port**
+  forwards one. In the search, start with `:` to list only ports.
+- **Manage what is open.** Pin a port, rename it (double-click its name),
+  change its local port with **Edit**, close it, and reopen it later from the
+  **Closed** tab, with the same settings or with changes.
+- **Use the server terminal.** The **Terminal** tab opens a shell on the server
+  (not available on Windows). See [Terminal](#terminal).
+
+From the command line:
+
+```bash
+agentport ports m2
+agentport forwards --profile m2
+agentport unforward 5173 --profile m2
+agentport companion open m2
+```
+
+`ports` lists the listening ports of the server and marks the ones already
+forwarded, `forwards` lists the forwarded ports, `unforward` closes one (or
+`--all`), and `companion open` opens the panel. There is no command that opens a
+port from the terminal: you open ports in the panel.
+
+What you do not have without an agent: nobody asks for ports on your behalf, so
+there are no requests to approve. The MCP tools, the **Requests from the agent**
+cards and the `agentport requests`, `approve` and `deny` commands only apply to
+requests that an agent sent. You can add an agent later with
+`agentport connect m2`.
+
 ## The panel
 
 The panel is a page on your machine, served on `127.0.0.1` and protected by a
-token. It shows:
+token. Open it with `agentport companion open m2`.
 
-- **Requests from the agent** at the top: port, reason, command, approve or
-  refuse, and how long the approval lasts (this session, one hour, or always).
-  A batch request becomes one card with checkboxes and "Approve all".
-- **Open ports** as `:remote -> localhost:local`, with the name, the command,
-  live traffic, open in a new tab, pin, details, edit and close. Closing asks
-  for confirmation and shows which agent sessions will be told.
-- **Grouping and bulk close**: group by request, by agent session, or as a flat
-  list; select several ports; close a group or the selection with one
-  confirmation.
-- **Switching servers** with open ports asks whether to close them, keep them,
-  or cancel, with an option to remember the choice.
-- **Closed ports**, with time and who closed them, and **reopen**, which uses
-  the same configuration or proposes a free local port if the old one is taken.
-- **Detected ports** on the server and a menu to open one by hand (shortcut `/`).
-- **Process details** on demand: PID, user, CPU, memory, directory, parent
-  process, container, command line, port health, and the agent's reason.
-- **Activity**, notifications, shortcuts, and a **top bar** with the current
-  server, a server switcher, the web terminal, the approval policy, language,
-  theme (system, light, dark), help, and end session.
-- **Web terminal**: a terminal to the server that opens from the panel. It uses
-  the SSH connection of the profile and stays on `127.0.0.1` with the panel's
-  token (see [Terminal](#terminal)).
-- **Connect to a server**: planned, with suggestions found on your machine (see
-  [Standalone mode](#standalone-mode)).
+**Search.** Press ⌘K (Ctrl+K on Windows and Linux) or `/`, or click **Search**
+in the top bar or the **Open a port** field next to the tabs. One Spotlight-style
+search finds the open, detected and closed ports, the agent's requests, the
+servers on this computer, the panel's commands and the activity. With nothing
+typed, it shows your recent items, the requests waiting, the open ports and a
+few suggestions (screenshot in [What it is](#what-it-is)).
 
-The panel is opened with `agentport companion open m2`. The tunnel state
-(`Connected` or `Disconnected`), the last error and a notice when a newer stable
-release exists are shown there too, and `agentport companion stop m2` stops the
-Companion. The panel does not transfer files.
+- Start with `>` to list only commands, or with `:` to list only ports.
+- Type a port number to put that port first. Enter opens it in a new tab if it
+  is already forwarded, or forwards it to your machine if it is not.
+- The preview pane on the right shows the selected item: URL, state, origin,
+  owners, uptime, process, command line and working directory for a port.
+- Enter runs the main action: open in a new tab, approve, forward, reopen or
+  run the command. ⌘↵ (Ctrl+Enter) runs the second one, such as copy the URL,
+  deny or reopen with changes. → or Tab lists every action of the item.
+- The items you used last are listed under **Recent**, kept in this browser.
+
+**Tabs.** Keys 1 to 4 pick the first four tabs, and `?` lists every shortcut.
+
+- **Open**: the forwarded ports as `:remote → localhost:local`, with the name,
+  the URL and badges (Live, **Agent** or **You**, the agent session, Pinned).
+  Each row has an **Open link** button that opens the address in a new tab,
+  plus pin, edit, details (process, PID, user, bind address, command line,
+  working directory, and a TCP and HTTP health check) and close. You can filter
+  by agent session, group by group, by session or as a flat list, select
+  several ports, and close a group, the selection or everything on the server
+  with one confirmation. Closing names the agent sessions that will be told.
+- **Detected on server**: the listening ports of the server that no forward
+  uses yet, with **Open port**.
+- **Closed**: the ports closed earlier, with the time and the reason.
+  **Reopen** uses the same settings and proposes a free local port if the old
+  one is taken; **Reopen with changes** lets you edit them first.
+- **Activity**: what happened, newest first.
+- **Terminal**: a shell on the server (see [Terminal](#terminal)).
+
+**Requests from the agent** appear above the tabs, one card per request: port,
+reason, agent and folder, how long the approval lasts (this session, one hour,
+or until you close it), **Approve** and **Deny**. A batch request becomes one
+card with checkboxes. If the local port is busy, the card offers another free
+port or stopping the program (see [Busy ports on the host](#busy-ports-on-the-host)).
+The keys A and R approve and deny the oldest request.
+
+**Top bar and status bar.** The top bar has the current server and a switcher
+for the servers on this computer (switching with open ports asks whether to
+close them or keep them, with an option to remember the choice), the search,
+the approval policy (ask every time, or remember for this session),
+notifications, opening the panel automatically when an agent asks, language,
+theme, help, the project link and stopping the Companion. The status bar shows
+the tunnel, the active agent sessions, the open ports, the panel's address and
+the version. When the tunnel is down, an alert shows its last error in full.
+
+**Themes.** Light, a soft dark (a slate gray, not near-black), or system, which
+follows the appearance of your operating system automatically. Pick one with
+the theme button or with the search (`>theme`).
+
+**Languages.** The panel is in English, Português (Brasil), Español and 繁體中文.
+Change it with the language button or with the search (`>language`); see
+[Languages](#languages) for how the first one is chosen.
+
+`agentport companion stop m2` stops the Companion. The panel does not transfer
+files. Connecting another server is done with `agentport setup` in a terminal; a
+connection screen in the panel is planned (see [Standalone mode](#standalone-mode)).
 
 ## Terminal
 

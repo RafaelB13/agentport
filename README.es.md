@@ -18,7 +18,7 @@ de la conexión SSH que ya tienes. Tú decides qué se abre y cuándo se cierra.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png">
-  <img alt="Panel de agentport en tema claro: un servidor con tres puertos reenviados en el grupo web y una sesión de agente activa" src="docs/images/panel-light.png" width="100%">
+  <img alt="Panel de agentport en tema claro: una solicitud del agente para el puerto 6006 esperando aprobación, sobre cuatro puertos abiertos agrupados en web, mobile y sin grupo, uno de ellos abierto por ti" src="docs/images/panel-light.png" width="100%">
 </picture>
 
 **Contenido**
@@ -31,6 +31,7 @@ de la conexión SSH que ya tienes. Tú decides qué se abre y cuándo se cierra.
 - [Configurar un servidor](#configurar-un-servidor)
 - [Inicio automático](#inicio-automático)
 - [Uso diario](#uso-diario)
+- [Usar sin un agente de IA](#usar-sin-un-agente-de-ia)
 - [El panel](#el-panel)
 - [Terminal](#terminal)
 - [Herramientas MCP](#herramientas-mcp)
@@ -199,15 +200,19 @@ agentport tiene tres partes:
 - **El servidor MCP** (`agentport mcp`), que el agente de código inicia en el
   servidor mediante `stdio`. agentport lo registra en los agentes que encuentra
   allí.
-- **El panel**, una página en tu máquina donde apruebas, ves, agrupas y cierras
-  los puertos que el agente pidió, y abres una terminal hacia el servidor.
+- **El panel**, una página en tu máquina donde abres, ves, agrupas y cierras
+  los puertos del servidor, tanto los que abriste tú como los que pidió un
+  agente, apruebas las solicitudes del agente y abres una terminal hacia el
+  servidor.
 
-Puedes configurar un servidor, conectarte con `ssh`, usar el agente con la
-herramienta `agentport_status`, que informa el estado del túnel y si existe un
-release más nuevo, y pedirle al agente que abra puertos en tu máquina, con tu
-aprobación.
+**El agente de IA es opcional.** El núcleo de agentport es el Companion y el
+panel: el túnel, los reenvíos y la terminal funcionan sin ningún agente. Con un
+agente, además puedes pedirle que abra puertos en tu máquina, con tu
+aprobación, y comprobar el enlace con su herramienta `agentport_status`, que
+informa el estado del túnel y si existe un release más nuevo. Sin agente, abres
+tú los puertos (consulta [Usar sin un agente de IA](#usar-sin-un-agente-de-ia)).
 
-> **Marcador para una captura de pantalla.** Aquí se añadirán capturas del panel.
+![La búsqueda del panel abierta sobre el tema claro: elementos recientes, puertos abiertos y sugerencias a la izquierda, y los detalles y acciones de next-server en el puerto 3025 a la derecha](docs/images/panel-search.png)
 
 agentport es una bifurcación de [AgentClip](https://github.com/wendellrocha/agentclip),
 que va en el sentido contrario (de tu máquina al servidor). Consulta
@@ -265,8 +270,9 @@ nunca comparten token ni túnel.
   `sshd -T` en el servidor.
 - Un shell POSIX, porque `setup` ejecuta por SSH un conjunto corto y fijo de
   comandos.
-- Al menos un agente de código compatible instalado (ver la tabla de abajo).
-  agentport no instala agentes.
+- Opcionalmente, al menos un agente de código compatible instalado (ver la
+  tabla de abajo). agentport no instala agentes y funciona sin ninguno (consulta
+  [Usar sin un agente de IA](#usar-sin-un-agente-de-ia)).
 
 **Agentes compatibles (harnesses)**
 
@@ -434,41 +440,133 @@ juntos o uno a uno. Los puertos aprobados se abren en `127.0.0.1` de tu máquina
 el agente te indica la URL local. Si el puerto local está ocupado, agentport usa el
 siguiente libre y lo avisa.
 
+## Usar sin un agente de IA
+
+El agente es opcional. El Companion, el túnel inverso y el panel funcionan por
+su cuenta, así que agentport también sirve, sin más, para llegar a los puertos
+de un servidor desde el navegador, a través de la conexión SSH que ya tienes.
+
+Configura el servidor sin registrar ninguna integración de agente y abre el
+panel:
+
+```bash
+agentport setup devbox --profile m2 --skip-agent
+agentport companion open m2
+```
+
+En el panel puedes:
+
+- **Abrir un puerto por su número.** Pulsa ⌘K (Ctrl+K en Windows y Linux) o
+  `/`, escribe el puerto del servidor, por ejemplo `5173`, y pulsa Enter. El
+  puerto se abre en `127.0.0.1` de tu máquina, y su fila muestra la etiqueta
+  **Tú** en lugar de **Agente**.
+- **Elegir uno de los puertos del servidor.** La pestaña **Detectados en el
+  servidor** lista los puertos en escucha con su proceso, usuario y línea de
+  comandos; **Abrir puerto** reenvía uno. En la búsqueda, empieza con `:` para
+  ver solo puertos.
+- **Gestionar lo que está abierto.** Fija un puerto, cámbiale el nombre (doble
+  clic en el nombre), cambia su puerto local con **Editar**, ciérralo y vuelve a
+  abrirlo más tarde desde la pestaña **Cerrados**, con la misma configuración o
+  con cambios.
+- **Usar la terminal del servidor.** La pestaña **Terminal** abre una shell en
+  el servidor (no disponible en Windows). Consulta [Terminal](#terminal).
+
+Desde la línea de comandos:
+
+```bash
+agentport ports m2
+agentport forwards --profile m2
+agentport unforward 5173 --profile m2
+agentport companion open m2
+```
+
+`ports` lista los puertos en escucha del servidor y marca los que ya están
+reenviados, `forwards` lista los puertos reenviados, `unforward` cierra uno (o
+todos, con `--all`) y `companion open` abre el panel. No hay ningún comando que
+abra un puerto desde la terminal: los puertos se abren en el panel.
+
+Lo que no tienes sin agente: nadie pide puertos por ti, así que no hay
+solicitudes que aprobar. Las herramientas MCP, las tarjetas de **Solicitudes
+del agente** y los comandos `agentport requests`, `approve` y `deny` solo se
+aplican a solicitudes que envió un agente. Puedes añadir un agente más tarde
+con `agentport connect m2`.
+
 ## El panel
 
 El panel es una página en tu máquina, servida en `127.0.0.1` y protegida por un
-token. Muestra:
+token. Ábrelo con `agentport companion open m2`.
 
-- **Solicitudes del agente** arriba: puerto, motivo, comando, aprobar o rechazar, y
-  cuánto dura la aprobación (esta sesión, una hora o siempre). Una solicitud por
-  lotes se convierte en una tarjeta con casillas y "Aprobar todas".
-- **Puertos abiertos** como `:remoto -> localhost:local`, con nombre, comando,
-  tráfico en vivo, abrir en una pestaña nueva, fijar, detalles, editar y cerrar.
-  Cerrar pide confirmación y muestra qué sesiones de agente serán avisadas.
-- **Agrupar y cerrar varios**: agrupar por solicitud, por sesión de agente o en
-  lista plana; seleccionar varios puertos; cerrar un grupo o la selección con una
-  sola confirmación.
-- **Cambiar de servidor** con puertos abiertos pregunta si quieres cerrarlos,
-  mantenerlos o cancelar, con la opción de recordar la elección.
-- **Puertos cerrados**, con la hora y quién los cerró, y **reabrir**, que usa la
-  misma configuración o propone un puerto local libre si el anterior está ocupado.
-- **Puertos detectados** en el servidor y un menú para abrir uno a mano (atajo `/`).
-- **Detalles del proceso** bajo demanda: PID, usuario, CPU, memoria, directorio,
-  proceso padre, contenedor, línea de comando, salud del puerto y el motivo del
-  agente.
-- **Actividad**, notificaciones, atajos y una **barra superior** con el servidor
-  actual, el cambio de servidor, la terminal web, la política de aprobación, el
-  idioma, el tema (sistema, claro, oscuro), la ayuda y el fin de la sesión.
-- **Terminal web**: una terminal hacia el servidor que se abre desde el panel. Usa
-  la conexión SSH del perfil y se queda en `127.0.0.1` con el token del panel (ver
-  [Terminal](#terminal)).
-- **Conectar a un servidor**: planificado, con sugerencias encontradas en tu
-  máquina (ver [Modo standalone](#modo-standalone)).
+**Búsqueda.** Pulsa ⌘K (Ctrl+K en Windows y Linux) o `/`, o haz clic en
+**Buscar** en la barra superior o en el campo **Abrir un puerto** junto a las
+pestañas. Una sola búsqueda, al estilo de Spotlight, encuentra los puertos
+abiertos, detectados y cerrados, las solicitudes del agente, los servidores de
+este equipo, los comandos del panel y la actividad. Sin nada escrito, muestra
+los elementos recientes, las solicitudes pendientes, los puertos abiertos y
+algunas sugerencias (captura en [Qué es](#qué-es)).
 
-El panel se abre con `agentport companion open m2`. Allí también aparecen el estado
-del túnel (`Conectado` o `Desconectado`), el último error y un aviso cuando existe
-un release estable más nuevo; `agentport companion stop m2` detiene el Companion. El
-panel no transfiere archivos.
+- Empieza con `>` para ver solo comandos, o con `:` para ver solo puertos.
+- Escribe un número de puerto para ponerlo en primer lugar. Enter lo abre en una
+  pestaña nueva si ya está reenviado, o lo reenvía a tu máquina si no lo está.
+- El panel de vista previa a la derecha muestra el elemento seleccionado: URL,
+  estado, origen, dueños, tiempo activo, proceso, línea de comandos y directorio
+  de trabajo, en el caso de un puerto.
+- Enter ejecuta la acción principal: abrir en una pestaña nueva, aprobar,
+  reenviar, reabrir o ejecutar el comando. ⌘↵ (Ctrl+Enter) ejecuta la segunda,
+  como copiar la URL, rechazar o reabrir con cambios. → o Tab lista todas las
+  acciones del elemento.
+- Los elementos que usaste por última vez aparecen en **Recientes**, guardados
+  en este navegador.
+
+**Pestañas.** Las teclas del 1 al 4 eligen las cuatro primeras pestañas, y `?`
+lista todos los atajos.
+
+- **Abiertos**: los puertos reenviados como `:remoto → localhost:local`, con el
+  nombre, la URL y etiquetas (Activo, **Agente** o **Tú**, la sesión del agente,
+  Fijado). Cada fila tiene un botón **Abrir**, que abre la dirección en una
+  pestaña nueva, además de fijar, editar, detalles (proceso, PID, usuario,
+  dirección de bind, línea de comandos, directorio de trabajo y una
+  comprobación de salud TCP y HTTP) y cerrar. Puedes filtrar por sesión de
+  agente, agrupar por grupo, por sesión o en lista, seleccionar varios puertos
+  y cerrar un grupo, la selección o todo el servidor con una sola confirmación.
+  Al cerrar, el panel indica qué sesiones de agente recibirán el aviso.
+- **Detectados en el servidor**: los puertos en escucha del servidor que ningún
+  reenvío usa todavía, con **Abrir puerto**.
+- **Cerrados**: los puertos cerrados antes, con la hora y el motivo.
+  **Reabrir** usa la misma configuración y propone un puerto local libre si el
+  anterior está ocupado; **Reabrir con cambios** te deja editarla antes.
+- **Actividad**: lo que pasó, de lo más reciente a lo más antiguo.
+- **Terminal**: una shell en el servidor (consulta [Terminal](#terminal)).
+
+Las **Solicitudes del agente** aparecen sobre las pestañas, una tarjeta por
+solicitud: puerto, motivo, agente y carpeta, cuánto dura la aprobación (esta
+sesión, una hora o hasta que lo cierres), **Aprobar** y **Rechazar**. Una
+solicitud por lotes se convierte en una tarjeta con casillas. Si el puerto
+local está ocupado, la tarjeta ofrece otro puerto libre o detener el programa
+(consulta [Puertos ocupados en el host](#puertos-ocupados-en-el-host)). Las
+teclas A y R aprueban y rechazan la solicitud más antigua.
+
+**Barra superior y barra de estado.** La barra superior tiene el servidor
+actual y un selector de los servidores de este equipo (cambiar con puertos
+abiertos pregunta si quieres cerrarlos o mantenerlos, con la opción de recordar
+la elección), la búsqueda, la política de aprobación (preguntar siempre o
+recordar en esta sesión), las notificaciones, abrir el panel automáticamente
+cuando un agente pide algo, el idioma, el tema, la ayuda, el enlace al proyecto
+y detener el Companion. La barra de estado muestra el túnel, las sesiones de
+agente activas, los puertos abiertos, la dirección del panel y la versión.
+Cuando el túnel se cae, una alerta muestra su último error completo.
+
+**Temas.** Claro, un oscuro suave (gris pizarra, no casi negro) o sistema, que
+sigue automáticamente la apariencia del sistema operativo. Elige uno con el
+botón de tema o con la búsqueda (`>tema`).
+
+**Idiomas.** El panel está en English, Português (Brasil), Español y 繁體中文.
+Cámbialo con el botón de idioma o con la búsqueda (`>idioma`); consulta
+[Idiomas](#idiomas) para saber cómo se elige el primero.
+
+`agentport companion stop m2` detiene el Companion. El panel no transfiere
+archivos. Otro servidor se conecta con `agentport setup` en una terminal; una
+pantalla de conexión en el panel está planificada (consulta
+[Modo standalone](#modo-standalone)).
 
 ## Terminal
 
