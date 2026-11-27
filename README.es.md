@@ -475,15 +475,17 @@ Desde la línea de comandos:
 
 ```bash
 agentport ports m2
+agentport forward 5173 --profile m2
 agentport forwards --profile m2
 agentport unforward 5173 --profile m2
 agentport companion open m2
 ```
 
 `ports` lista los puertos en escucha del servidor y marca los que ya están
-reenviados, `forwards` lista los puertos reenviados, `unforward` cierra uno (o
-todos, con `--all`) y `companion open` abre el panel. No hay ningún comando que
-abra un puerto desde la terminal: los puertos se abren en el panel.
+reenviados, `forward` abre un puerto, como **Abrir puerto** en el panel, e
+imprime su URL (`5173:3000` elige el puerto local, `--open` lo abre en el
+navegador), `forwards` lista los puertos reenviados, `unforward` cierra uno (o
+todos, con `--all`) y `companion open` abre el panel.
 
 Lo que no tienes sin agente: nadie pide puertos por ti, así que no hay
 solicitudes que aprobar. Las herramientas MCP, las tarjetas de **Solicitudes

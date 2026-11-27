@@ -25,13 +25,15 @@ import (
 
 // valueFlags are the port commands' flags that take a value, so the parser knows
 // which word after them is not a positional argument.
-var valueFlags = map[string]bool{"--profile": true, "--port": true, "--local": true, "--duration": true}
+var valueFlags = map[string]bool{"--profile": true, "--port": true, "--local": true, "--duration": true, "--label": true, "--path": true}
 
-// splitArgs separates flags from positional arguments, in any order.
+// splitArgs separates flags from positional arguments, in any order. A word
+// such as "-1" is a (wrong) port number, not a flag, so it stays positional and
+// the command can say it is not a port.
 func splitArgs(args []string) (flags, positional []string) {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
-		if !strings.HasPrefix(arg, "-") {
+		if !strings.HasPrefix(arg, "-") || (len(arg) > 1 && arg[1] >= '0' && arg[1] <= '9') {
 			positional = append(positional, arg)
 			continue
 		}

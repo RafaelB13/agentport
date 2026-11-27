@@ -343,12 +343,13 @@ agentport companion open m2
 
 ```bash
 agentport ports m2
+agentport forward 5173 --profile m2
 agentport forwards --profile m2
 agentport unforward 5173 --profile m2
 agentport companion open m2
 ```
 
-`ports` 列出伺服器上正在監聽的連接埠，並標示已轉送的連接埠；`forwards` 列出已轉送的連接埠；`unforward` 關閉一個連接埠（或以 `--all` 全部關閉）；`companion open` 開啟面板。沒有任何指令可以從終端機開啟連接埠：連接埠要在面板中開啟。
+`ports` 列出伺服器上正在監聽的連接埠，並標示已轉送的連接埠；`forward` 開啟一個連接埠，與面板中的 **開啟連接埠** 相同，並印出其網址（`5173:3000` 可指定本機連接埠，`--open` 會在瀏覽器中開啟）；`forwards` 列出已轉送的連接埠；`unforward` 關閉一個連接埠（或以 `--all` 全部關閉）；`companion open` 開啟面板。
 
 沒有代理程式時少了什麼：沒有人會代你要求連接埠，因此也沒有要核准的要求。MCP 工具、**代理程式的請求** 卡片，以及 `agentport requests`、`approve` 與 `deny` 指令，都只適用於代理程式送出的要求。之後可以用 `agentport connect m2` 加入代理程式。
 

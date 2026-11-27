@@ -466,15 +466,17 @@ From the command line:
 
 ```bash
 agentport ports m2
+agentport forward 5173 --profile m2
 agentport forwards --profile m2
 agentport unforward 5173 --profile m2
 agentport companion open m2
 ```
 
 `ports` lists the listening ports of the server and marks the ones already
-forwarded, `forwards` lists the forwarded ports, `unforward` closes one (or
-`--all`), and `companion open` opens the panel. There is no command that opens a
-port from the terminal: you open ports in the panel.
+forwarded, `forward` opens a port, the same as **Open port** in the panel, and
+prints its URL (`5173:3000` picks the local port, `--open` opens it in the
+browser), `forwards` lists the forwarded ports, `unforward` closes one (or
+`--all`), and `companion open` opens the panel.
 
 What you do not have without an agent: nobody asks for ports on your behalf, so
 there are no requests to approve. The MCP tools, the **Requests from the agent**

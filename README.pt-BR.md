@@ -470,15 +470,17 @@ Pela linha de comando:
 
 ```bash
 agentport ports m2
+agentport forward 5173 --profile m2
 agentport forwards --profile m2
 agentport unforward 5173 --profile m2
 agentport companion open m2
 ```
 
 `ports` lista as portas em escuta do servidor e marca as que já estão
-encaminhadas, `forwards` lista as portas encaminhadas, `unforward` fecha uma
-(ou todas, com `--all`) e `companion open` abre o painel. Não existe comando que
-abra uma porta pelo terminal: as portas são abertas no painel.
+encaminhadas, `forward` abre uma porta, como **Abrir porta** no painel, e
+imprime a URL dela (`5173:3000` escolhe a porta local, `--open` abre no
+navegador), `forwards` lista as portas encaminhadas, `unforward` fecha uma (ou
+todas, com `--all`) e `companion open` abre o painel.
 
 O que você não tem sem agente: ninguém pede portas por você, então não há
 pedidos para aprovar. As ferramentas MCP, os cartões de **Pedidos do agente** e
