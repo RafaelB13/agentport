@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { EditOptions } from '@/lib/dialogs'
 import { useI18n } from '@/lib/i18n'
+import { namedHost, nameProblem } from '@/lib/named'
 import { usePanel } from '@/lib/panel'
 import type { LocalCheck } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -35,6 +36,7 @@ function EditPortForm({ options: o, onClose }: { options: EditOptions; onClose: 
   const panel = usePanel()
   const [label, setLabel] = useState(o.label)
   const [path, setPath] = useState(o.path)
+  const [name, setName] = useState(o.customName || '')
   const [local, setLocal] = useState(String(o.local))
   const [duration, setDuration] = useState(o.mode === 'edit' ? KEEP : 'session')
   const [verdict, setVerdict] = useState<Verdict>(null)
@@ -82,6 +84,18 @@ function EditPortForm({ options: o, onClose }: { options: EditOptions; onClose: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [local, o.mode, o.local, t])
 
+  // The address name is checked as the Companion checks it.
+  const named = panel.status?.named
+  const problem = nameProblem(name)
+  const nameHint = {
+    '': t('Lowercase letters, digits and hyphens. Leave empty for the automatic name.'),
+    chars: t('Use lowercase letters a-z, digits and hyphens, not at the start or end.'),
+    digits: t('A name needs a letter: digits alone are the port address.'),
+    long: t('At most 63 characters.'),
+  }[problem]
+  const preview = namedHost(name || o.name || '', named)
+  const showName = o.mode !== 'config'
+
   const title =
     o.mode === 'reopen'
       ? t('Reopen :{port} with changes', { port: o.remote })
@@ -93,8 +107,9 @@ function EditPortForm({ options: o, onClose }: { options: EditOptions; onClose: 
     const port = Number(local)
     onClose()
     if (o.mode === 'edit') {
-      const changes: { label?: string; path?: string; local_port?: number; duration?: string } = {}
+      const changes: { label?: string; path?: string; local_port?: number; duration?: string; name?: string } = {}
       if (label !== o.label) changes.label = label.trim()
+      if (name !== (o.customName || '')) changes.name = name
       if (path !== o.path) changes.path = path.trim()
       if (port !== o.local) changes.local_port = port
       if (duration !== KEEP) changes.duration = duration
@@ -107,6 +122,7 @@ function EditPortForm({ options: o, onClose }: { options: EditOptions; onClose: 
         path: path !== o.path ? path.trim() : o.path,
         local_port: port,
         duration,
+        name,
       })
       return
     }
@@ -127,13 +143,35 @@ function EditPortForm({ options: o, onClose }: { options: EditOptions; onClose: 
         className="grid gap-4"
         onSubmit={(event) => {
           event.preventDefault()
-          if (canSave) void save()
+          if (canSave && !problem) void save()
         }}
       >
         <div className="grid gap-1.5">
           <Label htmlFor="port-name">{t('Name')}</Label>
           <Input id="port-name" value={label} maxLength={64} onChange={(e) => setLabel(e.target.value)} />
         </div>
+        {showName && (
+          <div className="grid gap-1.5">
+            <Label htmlFor="port-address-name">{t('Address name')}</Label>
+            <Input
+              id="port-address-name"
+              className="font-mono"
+              value={name}
+              maxLength={63}
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={o.name || ''}
+              aria-invalid={problem !== ''}
+              aria-describedby="port-address-name-hint"
+              onChange={(e) => setName(e.target.value.trim().toLowerCase())}
+            />
+            <p id="port-address-name-hint" className={cn('text-xs', problem ? 'text-destructive' : 'text-muted-foreground')}>
+              {nameHint}
+            </p>
+            {preview && !problem && <p className="break-all font-mono text-xs text-muted-foreground">{preview}</p>}
+          </div>
+        )}
         <div className="grid gap-1.5">
           <Label htmlFor="port-local">{t('Local port')}</Label>
           <div className="flex items-center gap-2">
@@ -186,7 +224,7 @@ function EditPortForm({ options: o, onClose }: { options: EditOptions; onClose: 
           <Button type="button" variant="outline" onClick={onClose}>
             {t('Cancel')}
           </Button>
-          <Button type="submit" disabled={!canSave}>
+          <Button type="submit" disabled={!canSave || problem !== ''}>
             {o.mode === 'edit' ? t('Save') : t('Open port')}
           </Button>
         </DialogFooter>

@@ -10,6 +10,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Globe,
   History,
   Info,
   Keyboard,
@@ -40,12 +41,13 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { toast } from 'sonner'
+import { copyText } from '@/lib/clipboard'
 import { useDialogs } from '@/lib/dialogs'
 import { closedReason, fmtDateTime, fmtTime, remoteProcessName } from '@/lib/format'
 import { LANG_NAMES, useI18n, type Translate } from '@/lib/i18n'
 import { LANGS } from '@/lib/language.js'
 import { ISSUES_URL, PROJECT_LABEL, PROJECT_URL } from '@/lib/links'
+import { namedExample, openUrl, rawUrl } from '@/lib/named'
 import { usePanel } from '@/lib/panel'
 import { usePolicy } from '@/lib/policy'
 import type { SpotAction, SpotItem, Tab, Tone } from '@/lib/spotlight'
@@ -67,14 +69,6 @@ export function openInNewTab(href: string) {
   window.open(href, '_blank', 'noopener,noreferrer')
 }
 
-async function copyText(t: Translate, text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.success(t('Copied'))
-  } catch {
-    toast.error(t('Could not copy'))
-  }
-}
 
 const ACTIVITY_TONE: Record<string, Tone> = { ok: 'emerald', ask: 'amber', no: 'red', info: 'sky' }
 
@@ -106,11 +100,13 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
       const info = panel.portInfo.get(port)
       const process = remoteProcessName(info)
       const name = f.label || process || t('No name')
-      const href = f.url + (f.path || '')
+      const href = openUrl(f)
+      const local = rawUrl(f)
       const owners = (f.owners || []).filter((o) => o !== 'user')
       const actions: SpotAction[] = [
         { id: 'open', label: t('Open in a new tab'), icon: ExternalLink, href, run: () => openInNewTab(href) },
         { id: 'copy', label: t('Copy URL'), icon: Copy, run: () => copyText(t, href) },
+        ...(f.named_url ? [{ id: 'copy-local', label: t('Copy local address'), icon: Copy, run: () => copyText(t, local) }] : []),
         { id: 'pin', label: f.pinned ? t('Unpin') : t('Pin'), icon: f.pinned ? PinOff : Pin, run: () => panel.togglePin(f) },
         { id: 'rename', label: t('Rename :{port}', { port }), icon: TextCursorInput, keepOpen: true, run: () => startRename(f) },
         {
@@ -118,7 +114,16 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
           label: t('Edit'),
           icon: Pencil,
           away: true,
-          run: () => dialogs.editPort({ mode: 'edit', remote: port, local: f.local_port, label: f.label || '', path: f.path || '' }),
+          run: () =>
+            dialogs.editPort({
+              mode: 'edit',
+              remote: port,
+              local: f.local_port,
+              label: f.label || '',
+              path: f.path || '',
+              name: f.name,
+              customName: f.custom_name,
+            }),
         },
         {
           id: 'close',
@@ -146,7 +151,19 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
         icon: ArrowLeftRight,
         tone: f.state === 'active' ? 'emerald' : 'brand',
         meta: ':' + port,
-        fields: [name, ':' + port, href, 'localhost:' + f.local_port, ...owners, f.group || '', process, info?.cmdline || '', f.path || ''],
+        fields: [
+          name,
+          ':' + port,
+          href,
+          f.name || '',
+          local,
+          'localhost:' + f.local_port,
+          ...owners,
+          f.group || '',
+          process,
+          info?.cmdline || '',
+          f.path || '',
+        ],
         port,
         actions,
         data: { kind: 'port', forward: f, info },
@@ -261,6 +278,7 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
                 local: c.local_port,
                 label: c.label || '',
                 path: c.path || '',
+                customName: c.name,
                 closed: c,
               }),
           },
@@ -403,6 +421,18 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
       t('Notify me when an agent asks for a port'),
       () => panel.saveSettings({ notify: !notify }),
       { subtitle: t('Notifications'), meta: notify ? t('On') : t('Off') },
+    )
+    const namedOn = panel.settings.named_addresses
+    command(
+      'named',
+      t('Named addresses'),
+      Globe,
+      'zinc',
+      t('Each open port gets an address like {example}, served by a local proxy on this machine.', {
+        example: namedExample(panel.status?.named),
+      }),
+      () => dialogs.openNamed(),
+      { away: true, meta: namedOn ? t('On') : t('Off'), fields: ['localhost', 'proxy', 'hosts', 'dns'] },
     )
     const autoOpen = panel.settings.auto_open
     command(

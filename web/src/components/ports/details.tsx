@@ -34,6 +34,7 @@ export function ForwardDetails({ forward: f }: { forward: Forward }) {
       <DetailList
         items={[
           [t('Remote port'), ':' + f.remote_port],
+          [t('Named address'), f.named_url || (f.name ? t('Off') : '-')],
           [t('Local address'), 'localhost:' + f.local_port],
           [t('Started'), fmtDateTime(lang, f.created_at)],
           [t('Uptime'), fmtDuration(t, f.uptime_seconds)],

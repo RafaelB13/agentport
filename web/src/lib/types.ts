@@ -7,6 +7,12 @@ export interface Forward {
   remote_port: number
   local_port: number
   url: string
+  // name is the forward's named-address name; custom_name is set when the user
+  // chose it. named_url (http://<name>.<profile>.localhost[:port]) is empty
+  // when named addresses are off or the proxy is not running.
+  name?: string
+  custom_name?: string
+  named_url?: string
   label?: string
   path?: string
   group?: string
@@ -41,6 +47,7 @@ export interface ClosedForward {
   local_port: number
   label?: string
   path?: string
+  name?: string
   reason: string
   closed_at: string
 }
@@ -101,17 +108,36 @@ export interface TunnelStatus {
   updated_at?: string
 }
 
+// NamedStatus mirrors companion.NamedStatus: the local proxy that serves the
+// named addresses of this profile.
+export interface NamedStatus {
+  enabled: boolean
+  running: boolean
+  port?: number
+  domain: string
+  addresses?: string[] | null
+  preferred_port?: number
+  fallback_port?: number
+  preferred_error?: string
+  error?: string
+  rewrite_host: boolean
+  hosts?: string[] | null
+}
+
 export interface CompanionStatus {
   profile: string
   destination?: string
   version?: string
   started_at?: string
   tunnel?: TunnelStatus
+  named?: NamedStatus
 }
 
 export interface PanelSettings {
   auto_open: boolean
   notify: boolean
+  named_addresses: boolean
+  rewrite_host: boolean
 }
 
 export interface ProfileEntry {
@@ -128,6 +154,8 @@ export interface PortResult {
   state: string
   local_port?: number
   url?: string
+  name?: string
+  named_url?: string
   message?: string
 }
 

@@ -5,6 +5,7 @@ import {
   CircleHelp,
   Ellipsis,
   ExternalLink,
+  Globe,
   Info,
   Keyboard,
   Languages,
@@ -43,6 +44,7 @@ import { useDialogs, type InfoTab } from '@/lib/dialogs'
 import { LANG_NAMES, LANG_SHORT, useI18n } from '@/lib/i18n'
 import { LANGS, type Lang } from '@/lib/language.js'
 import { ISSUES_URL, PROJECT_LABEL, PROJECT_URL } from '@/lib/links'
+import { namedPattern } from '@/lib/named'
 import { usePanel } from '@/lib/panel'
 import { usePolicy, type Policy } from '@/lib/policy'
 import { useStopArming } from '@/lib/stop'
@@ -167,6 +169,14 @@ function IconButton({
 export function HeaderActions() {
   const { t, lang, setLang } = useI18n()
   const panel = usePanel()
+  const dialogs = useDialogs()
+  const named = panel.status?.named
+  const namedOn = panel.settings.named_addresses
+  const namedTip = !namedOn
+    ? t('Off')
+    : named?.running
+      ? namedPattern(named)
+      : named?.error || t('Off')
   const theme = useTheme()
   const themeLabel = useThemeLabel()
   const { policy, setPolicy } = usePolicy()
@@ -212,6 +222,21 @@ export function HeaderActions() {
           onClick={() => void panel.saveSettings({ notify: !notify })}
         >
           {notify ? <Bell /> : <BellOff />}
+        </IconButton>
+
+        <IconButton
+          label={t('Named addresses')}
+          tip={
+            <span className="flex flex-col gap-0.5">
+              <span className="font-semibold">{t('Named addresses')}</span>
+              <span className="break-all font-mono text-muted-foreground">{namedTip}</span>
+            </span>
+          }
+          aria-pressed={namedOn}
+          className={cn(namedOn && 'text-foreground', namedOn && named && !named.running && 'text-destructive')}
+          onClick={() => dialogs.openNamed()}
+        >
+          <Globe />
         </IconButton>
 
         <DropdownMenu>
@@ -307,6 +332,11 @@ export function HeaderActions() {
             >
               {t('Notifications')}
             </DropdownMenuCheckboxItem>
+            <DropdownMenuItem className="gap-2" onSelect={() => dialogs.openNamed()}>
+              <Globe className="size-4 text-muted-foreground" />
+              {t('Named addresses')}
+              <span className="ml-auto text-xs text-muted-foreground">{namedOn ? t('On') : t('Off')}</span>
+            </DropdownMenuItem>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger className="gap-2">
                 <Languages className="size-4 text-muted-foreground" />
