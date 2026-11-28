@@ -151,6 +151,26 @@ type ForwardInfo struct {
 	Pinned        bool      `json:"pinned"`
 	CreatedAt     time.Time `json:"created_at"`
 	UptimeSeconds int64     `json:"uptime_seconds"`
+	// Muted turns off the down/up notifications of this forward.
+	Muted bool `json:"muted,omitempty"`
+	// Health is the service behind the forward as the Companion's monitor
+	// last saw it. It is absent until the first check.
+	Health *ForwardHealth `json:"health,omitempty"`
+}
+
+// Health states of a forwarded service.
+const (
+	HealthUp      = "up"
+	HealthDown    = "down"
+	HealthUnknown = "unknown"
+)
+
+// ForwardHealth is whether the service behind a forward answers: State is up,
+// down or unknown, Since when it has been so, and LastError why it is down.
+type ForwardHealth struct {
+	State     string    `json:"state"`
+	Since     time.Time `json:"since"`
+	LastError string    `json:"last_error,omitempty"`
 }
 
 // ForwardsResponse lists the forwards of the Companion's profile.

@@ -557,6 +557,21 @@ y detener el Companion. La barra de estado muestra el túnel, las sesiones de
 agente activas, los puertos abiertos, la dirección del panel y la versión.
 Cuando el túnel se cae, una alerta muestra su último error completo.
 
+**Alertas de caída.** El Companion comprueba el servicio de cada puerto abierto
+cada 10 segundos, más o menos, incluso con el panel cerrado: se conecta al
+puerto local, y una conexión que el servidor cierra al instante quiere decir que
+nada responde en el puerto del servidor. Un cambio solo cuenta tras dos
+comprobaciones seguidas, y ninguna comprobación corre con el túnel caído. Cuando
+un servicio cae o vuelve, y las notificaciones están activadas, el Companion
+muestra una notificación del sistema ("next-server (:3025) está caído", "… volvió
+después de 2 min"), como mucho una por puerto por minuto: `osascript` en macOS,
+`notify-send` en Linux; en Windows el panel muestra una notificación del
+navegador. La fila recibe una insignia roja **Caído**, cuya ayuda dice desde
+cuándo y por qué, y un **Volvió** verde durante unos segundos cuando el servicio
+vuelve. **Silenciar alertas**, en los detalles, en el menú de la fila o en la
+búsqueda, silencia un puerto. `forwards_list` y `agentport forwards` muestran el
+mismo estado: `up`, `down` o `unknown`, desde cuándo y el último error.
+
 **Temas.** Claro, un oscuro suave (gris pizarra, no casi negro) o sistema, que
 sigue automáticamente la apariencia del sistema operativo. Elige uno con el
 botón de tema o con la búsqueda (`>tema`).

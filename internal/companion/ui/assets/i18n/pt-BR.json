@@ -314,5 +314,19 @@
   "Use the light, dark or system appearance.": "Usar a aparência clara, escura ou a do sistema.",
   "What happened, newest first.": "O que aconteceu, do mais recente ao mais antigo.",
   "All actions": "Todas as ações",
-  "Search…": "Buscar…"
+  "Search…": "Buscar…",
+  "Alerts on for :{port}": "Alertas ligados para :{port}",
+  "Alerts muted for :{port}": "Alertas silenciados para :{port}",
+  "{name} is down": "{name} caiu",
+  "{name} is back up after {time}": "{name} voltou depois de {time}",
+  "Down for {time}": "Fora do ar há {time}",
+  "Down": "Fora do ar",
+  "Back up": "Voltou",
+  "Down/up alerts are muted for this port": "Os alertas de queda e volta estão silenciados para esta porta",
+  "Alerts muted": "Alertas silenciados",
+  "Unmute alerts": "Ativar alertas",
+  "Mute alerts": "Silenciar alertas",
+  "Not checked yet": "Ainda não verificado",
+  "Answering for {time}": "Respondendo há {time}",
+  "Service": "Serviço"
 }

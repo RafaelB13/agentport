@@ -17,6 +17,16 @@ export interface Forward {
   pinned: boolean
   created_at: string
   uptime_seconds: number
+  // muted turns off the down/up alerts; health is the Companion monitor's
+  // verdict on the service behind the port (absent before the first check).
+  muted?: boolean
+  health?: ForwardHealth
+}
+
+export interface ForwardHealth {
+  state: 'up' | 'down' | 'unknown' | (string & {})
+  since: string
+  last_error?: string
 }
 
 export interface PendingPort {
@@ -126,6 +136,9 @@ export interface CompanionStatus {
   version?: string
   started_at?: string
   tunnel?: TunnelStatus
+  // desktop_notifications is false where the Companion cannot show system
+  // notifications; the panel then notifies in the browser.
+  desktop_notifications?: boolean
 }
 
 export interface PanelSettings {

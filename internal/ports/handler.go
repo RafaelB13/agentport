@@ -57,6 +57,7 @@ func NewHandlerWithDetector(store *Store, detector Detector) http.Handler {
 	mux.HandleFunc("POST /v1/ports/forwards/{remote}/edit", h.editForward)
 	mux.HandleFunc("POST /v1/ports/forwards/{remote}/rename", h.renameForward)
 	mux.HandleFunc("POST /v1/ports/forwards/{remote}/pin", h.pinForward)
+	mux.HandleFunc("POST /v1/ports/forwards/{remote}/mute", h.muteForward)
 	mux.HandleFunc("POST /v1/ports/closed/reopen", h.reopenClosed)
 	mux.HandleFunc("POST /v1/ports/closed/forget", h.forgetClosed)
 	mux.HandleFunc("GET /v1/ports/local/check", h.checkLocal)

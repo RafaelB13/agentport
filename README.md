@@ -540,6 +540,20 @@ theme, help, the project link and stopping the Companion. The status bar shows
 the tunnel, the active agent sessions, the open ports, the panel's address and
 the version. When the tunnel is down, an alert shows its last error in full.
 
+**Down alerts.** The Companion checks the service behind each open port about
+every 10 seconds, also with the panel closed: it connects to the local port,
+and a connection the server closes at once means nothing answers on the
+server's port. A change counts after two checks in a row, and no check runs
+while the tunnel is down. When a service goes down or comes back, and
+notifications are on, the Companion shows a system notification
+("next-server (:3025) is down", "… is back up after 2 min"), at most one per
+port per minute: `osascript` on macOS, `notify-send` on Linux; on Windows the
+panel shows a browser notification instead. The row gets a red **Down** badge,
+whose tooltip says for how long and why, and a short green **Back up** when the
+service returns. **Mute alerts** in the details, the row menu or the search
+silences one port. `forwards_list` and `agentport forwards` show the same
+health: `up`, `down` or `unknown`, since when, and the last error.
+
 **Themes.** Light, a soft dark (a slate gray, not near-black), or system, which
 follows the appearance of your operating system automatically. Pick one with
 the theme button or with the search (`>theme`).

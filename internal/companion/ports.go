@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/rafaelb13/agentport/internal/forward"
+	"github.com/rafaelb13/agentport/internal/monitor"
 	"github.com/rafaelb13/agentport/internal/paths"
 	"github.com/rafaelb13/agentport/internal/ports"
 )
@@ -168,4 +169,18 @@ func loadPortRecords(path string) ([]ports.Record, error) {
 		return nil, err
 	}
 	return records, nil
+}
+
+// MonitorTargets lists the forwards the health monitor checks: every one that
+// is open in the forwarder, so not those still waiting for the tunnel.
+func (m *PortManager) MonitorTargets() []monitor.Target {
+	forwards := m.Store.Forwards("")
+	out := make([]monitor.Target, 0, len(forwards))
+	for _, f := range forwards {
+		if f.State == "reserved" {
+			continue
+		}
+		out = append(out, monitor.Target{Remote: f.RemotePort, Local: f.LocalPort, Label: f.Label, Muted: f.Muted})
+	}
+	return out
 }

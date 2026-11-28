@@ -112,6 +112,12 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
         { id: 'open', label: t('Open in a new tab'), icon: ExternalLink, href, run: () => openInNewTab(href) },
         { id: 'copy', label: t('Copy URL'), icon: Copy, run: () => copyText(t, href) },
         { id: 'pin', label: f.pinned ? t('Unpin') : t('Pin'), icon: f.pinned ? PinOff : Pin, run: () => panel.togglePin(f) },
+        {
+          id: 'mute',
+          label: f.muted ? t('Unmute alerts') : t('Mute alerts'),
+          icon: f.muted ? Bell : BellOff,
+          run: () => panel.toggleMute(f),
+        },
         { id: 'rename', label: t('Rename :{port}', { port }), icon: TextCursorInput, keepOpen: true, run: () => startRename(f) },
         {
           id: 'edit',
