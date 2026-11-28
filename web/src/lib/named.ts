@@ -53,7 +53,8 @@ export function nameProblem(name: string): NameProblem {
   return ''
 }
 
-// hostsLines are the optional /etc/hosts lines for some hostnames.
+// hostsLines are the optional /etc/hosts lines for some hostnames, aligned with
+// spaces (any whitespace separates the fields of /etc/hosts).
 export function hostsLines(hosts: string[]): string {
-  return hosts.map((host) => `127.0.0.1\t${host}\n::1\t${host}`).join('\n')
+  return hosts.map((host) => `127.0.0.1  ${host}\n::1        ${host}`).join('\n')
 }
