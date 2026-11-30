@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/rafaelb13/agentport/internal/forward"
+	"github.com/rafaelb13/agentport/internal/monitor"
 	"github.com/rafaelb13/agentport/internal/paths"
 	"github.com/rafaelb13/agentport/internal/ports"
 )
@@ -82,7 +83,9 @@ func NewPortManagerWith(profile Profile, options PortManagerOptions) (*PortManag
 	} else {
 		fwd = forward.NewPerProcess("ssh", profile.Destination, nil)
 	}
-	detector := &RemoteDetector{Destination: profile.Destination, ControlPath: controlPath, ExcludePorts: []int{profile.RemotePort}}
+	detector := &RemoteDetector{Destination: profile.Destination, ControlPath: controlPath, ExcludePorts: []int{profile.RemotePort},
+		// A container or project name names a forward without a label before the bare process name does.
+		DisplayName: func(p ports.DetectedPort) string { return p.DisplayName }}
 	store, err := ports.NewStore(ports.Options{
 		Profile:   profile.Name,
 		Forwarder: fwd,
@@ -185,4 +188,18 @@ func loadPortRecords(path string) ([]ports.Record, error) {
 		return nil, err
 	}
 	return records, nil
+}
+
+// MonitorTargets lists the forwards the health monitor checks: every one that
+// is open in the forwarder, so not those still waiting for the tunnel.
+func (m *PortManager) MonitorTargets() []monitor.Target {
+	forwards := m.Store.Forwards("")
+	out := make([]monitor.Target, 0, len(forwards))
+	for _, f := range forwards {
+		if f.State == "reserved" {
+			continue
+		}
+		out = append(out, monitor.Target{Remote: f.RemotePort, Local: f.LocalPort, Label: f.Label, Muted: f.Muted})
+	}
+	return out
 }

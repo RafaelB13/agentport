@@ -6,6 +6,7 @@ import { useDialogs } from '@/lib/dialogs'
 import { closedReason, fmtDateTime } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { usePanel } from '@/lib/panel'
+import { serviceName } from '@/lib/service'
 import type { ClosedForward } from '@/lib/types'
 import { EmptyState, ListCard, PortRoute } from './common'
 
@@ -45,7 +46,9 @@ export function ClosedPorts() {
             <PortRoute remote={c.remote_port} local={c.local_port} className="hidden md:flex" />
             <div className="min-w-0">
               <PortRoute remote={c.remote_port} local={c.local_port} className="mb-0.5 text-xs md:hidden" />
-              <div className="truncate text-sm font-semibold">{c.label || t('No name')}</div>
+              <div className="truncate text-sm font-semibold">
+                {c.label || serviceName(panel.portInfo.get(c.remote_port)) || t('No name')}
+              </div>
               <div className="truncate text-[13px] text-muted-foreground">
                 {closedReason(t, c.reason)} · {fmtDateTime(lang, c.closed_at)}
               </div>

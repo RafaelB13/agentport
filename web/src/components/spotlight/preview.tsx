@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
 import { Ellipsis, Pin } from 'lucide-react'
 import { PortRoute } from '@/components/ports/common'
+import { ServiceBadges } from '@/components/ports/service-badges'
 import { Badge } from '@/components/ui/badge'
 import { closedReason, fmtDateTime, fmtDuration, fmtTime } from '@/lib/format'
 import { useI18n, type Translate } from '@/lib/i18n'
 import { rawUrl } from '@/lib/named'
+import { serviceFacts, usageParts } from '@/lib/service'
 import { MOD_KEY, type SpotAction, type SpotItem } from '@/lib/spotlight'
 import type { Forward } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -73,12 +75,15 @@ export function SpotlightPreview({
       head = (
         <>
           <PortRoute remote={f.remote_port} local={f.local_port} className="justify-center text-xs" />
-          {f.pinned && (
-            <Badge variant="warning" className="gap-1 px-2 py-0 text-[11px]">
-              <Pin className="size-3" aria-hidden="true" />
-              {t('Pinned')}
-            </Badge>
-          )}
+          <span className="flex max-w-full flex-wrap justify-center gap-1">
+            <ServiceBadges info={d.info} />
+            {f.pinned && (
+              <Badge variant="warning" className="gap-1 px-2 py-0 text-[11px]">
+                <Pin className="size-3" aria-hidden="true" />
+                {t('Pinned')}
+              </Badge>
+            )}
+          </span>
         </>
       )
       body = (
@@ -90,6 +95,9 @@ export function SpotlightPreview({
             [t('Origin'), f.origin === 'manual' ? t('You opened it') : t('An agent asked for it')],
             [t('Owners'), owners.join(', ')],
             [t('Uptime'), fmtDuration(t, f.uptime_seconds)],
+            [t('CPU'), usageParts(lang, d.info).cpu, true],
+            [t('Memory'), usageParts(lang, d.info).mem, true],
+            ...serviceFacts(t, d.info),
             [t('Process'), d.info?.process],
             [t('Command line'), d.info?.cmdline, true],
             [t('Working directory'), d.info?.cwd, true],
@@ -100,10 +108,18 @@ export function SpotlightPreview({
     }
     case 'detected': {
       const p = d.port
-      head = <PortRoute remote={p.port} className="justify-center text-xs" />
+      head = (
+        <>
+          <PortRoute remote={p.port} className="justify-center text-xs" />
+          <ServiceBadges info={p} />
+        </>
+      )
       body = (
         <Rows
           rows={[
+            [t('CPU'), usageParts(lang, p).cpu, true],
+            [t('Memory'), usageParts(lang, p).mem, true],
+            ...serviceFacts(t, p),
             [t('Process'), p.process || t('Unknown process')],
             [t('PID'), p.pid ? String(p.pid) : ''],
             [t('User'), p.user],

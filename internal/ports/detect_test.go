@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -72,6 +73,29 @@ func TestDetectedLeavesOutForwardedPortsUnlessAsked(t *testing.T) {
 	}
 	if detector.refresh[len(detector.refresh)-1] != true || detector.refresh[0] != false {
 		t.Fatalf("refresh flags = %v, want refresh only when asked", detector.refresh)
+	}
+}
+
+func TestDetectedCarriesTheNamesToThePanel(t *testing.T) {
+	store := newStoreForHandler(t)
+	cpu := 1.5
+	detector := &fakeDetector{ports: []DetectedPort{
+		{Port: 15432, Bind: "0.0.0.0", DisplayName: "db (shop)", Process: "docker-proxy", Container: "shop-db-1",
+			Image: "postgres:16", ComposeProject: "shop", ComposeService: "db", ContainerPort: "5432/tcp", Framework: "PostgreSQL",
+			CPUPercent: &cpu, MemBytes: 1 << 30},
+		{Port: 8080, Bind: "127.0.0.1", PID: 42, Process: "python3"},
+	}}
+	h := NewHandlerWithDetector(store, detector)
+	rec := do(t, h, http.MethodGet, "/v1/ports/detected", "", nil)
+	text := rec.Body.String()
+	for _, want := range []string{`"display_name":"db (shop)"`, `"image":"postgres:16"`, `"compose_service":"db"`, `"compose_project":"shop"`,
+		`"container":"shop-db-1"`, `"container_port":"5432/tcp"`, `"framework":"PostgreSQL"`, `"cpu_percent":1.5`, `"mem_bytes":1073741824`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%s does not contain %s", text, want)
+		}
+	}
+	if strings.Contains(text, `"project":""`) || strings.Contains(text, `"display_name":""`) || strings.Count(text, "cpu_percent") != 1 {
+		t.Errorf("empty naming fields must be left out: %s", text)
 	}
 }
 

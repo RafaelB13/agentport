@@ -30,3 +30,8 @@ func runHidden(ctx context.Context, name string, args ...string) ([]byte, error)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	return cmd.Output()
 }
+
+// runTool runs a command-line tool, such as the docker CLI, without a console window.
+func runTool(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return runHidden(ctx, name, args...)
+}

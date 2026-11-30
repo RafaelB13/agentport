@@ -466,15 +466,17 @@ From the command line:
 
 ```bash
 agentport ports m2
+agentport forward 5173 --profile m2
 agentport forwards --profile m2
 agentport unforward 5173 --profile m2
 agentport companion open m2
 ```
 
 `ports` lists the listening ports of the server and marks the ones already
-forwarded, `forwards` lists the forwarded ports, `unforward` closes one (or
-`--all`), and `companion open` opens the panel. There is no command that opens a
-port from the terminal: you open ports in the panel.
+forwarded, `forward` opens a port, the same as **Open port** in the panel, and
+prints its URL (`5173:3000` picks the local port, `--open` opens it in the
+browser), `forwards` lists the forwarded ports, `unforward` closes one (or
+`--all`), and `companion open` opens the panel.
 
 What you do not have without an agent: nobody asks for ports on your behalf, so
 there are no requests to approve. The MCP tools, the **Requests from the agent**
@@ -538,6 +540,20 @@ notifications, opening the panel automatically when an agent asks, language,
 theme, help, the project link and stopping the Companion. The status bar shows
 the tunnel, the active agent sessions, the open ports, the panel's address and
 the version. When the tunnel is down, an alert shows its last error in full.
+
+**Down alerts.** The Companion checks the service behind each open port about
+every 10 seconds, also with the panel closed: it connects to the local port,
+and a connection the server closes at once means nothing answers on the
+server's port. A change counts after two checks in a row, and no check runs
+while the tunnel is down. When a service goes down or comes back, and
+notifications are on, the Companion shows a system notification
+("next-server (:3025) is down", "… is back up after 2 min"), at most one per
+port per minute: `osascript` on macOS, `notify-send` on Linux; on Windows the
+panel shows a browser notification instead. The row gets a red **Down** badge,
+whose tooltip says for how long and why, and a short green **Back up** when the
+service returns. **Mute alerts** in the details, the row menu or the search
+silences one port. `forwards_list` and `agentport forwards` show the same
+health: `up`, `down` or `unknown`, since when, and the last error.
 
 **Themes.** Light, a soft dark (a slate gray, not near-black), or system, which
 follows the appearance of your operating system automatically. Pick one with
@@ -612,7 +628,7 @@ The agent sees these tools through the MCP server on the server.
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `agentport_status` | none | **Available now.** The tunnel state, the agentport version, and whether a newer stable release exists (then it recommends `agentport upgrade`). |
-| `ports_list` | `include_system?`, `only_user?` | Listening TCP ports on the server: port, bind address, protocol, PID, process, a short command line, and whether a forward already exists. |
+| `ports_list` | `include_system?`, `only_user?` | Listening TCP ports on the server: port, bind address, PID, process, a short command line, a display name (the compose service, the container, or the project and framework, such as `db (shop)` or `site · Next.js`), the container's image and compose labels when Docker or Podman publishes the port, the owner's CPU share (since the previous scan) and memory when readable, and whether a forward already exists. |
 | `ports_forward` | `reason`, `group?`, `ports[]` of `{remote_port, label?, path?}` | Asks for your approval as one batch request. For each port it returns the state (`active`, `pending_approval`, `denied`, `skipped`), the local port actually used, the URL with `path` and, when named addresses are on, `name` and `named_url` (such as `http://site.m2.localhost:47080`), which the agent gives you first. It waits up to 2 minutes; if you have not answered, it returns `pending_approval`, and the agent can check `forwards_list` later. |
 | `ports_unforward` | `ports[]` or `all` | Closes the forwards of this session. It never closes a port that belongs to another session. |
 | `forwards_list` | none | Active forwards with their origin (agent, automatic or manual), the time active, and bytes, and `named_url` when named addresses are on. Forwards of other sessions are marked as such and cannot be closed from this session. |

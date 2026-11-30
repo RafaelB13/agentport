@@ -32,8 +32,10 @@ import (
 	"github.com/rafaelb13/agentport/internal/harness"
 	"github.com/rafaelb13/agentport/internal/i18n"
 	"github.com/rafaelb13/agentport/internal/mcpserver"
+	"github.com/rafaelb13/agentport/internal/monitor"
 	"github.com/rafaelb13/agentport/internal/namedurl"
 	"github.com/rafaelb13/agentport/internal/paths"
+	"github.com/rafaelb13/agentport/internal/portsproto"
 	"github.com/rafaelb13/agentport/internal/release"
 	"github.com/rafaelb13/agentport/internal/remote"
 	"github.com/rafaelb13/agentport/internal/selfupgrade"
@@ -685,6 +687,9 @@ type companionDashboardStatus struct {
 	Tunnel      companion.TunnelStatus `json:"tunnel"`
 	Release     release.Status         `json:"release"`
 	Named       companion.NamedStatus  `json:"named"`
+	// DesktopNotifications says whether the Companion can show system
+	// notifications here; without them the panel notifies in the browser.
+	DesktopNotifications bool `json:"desktop_notifications"`
 }
 
 func runCompanionService(name string, announce bool) error {
@@ -774,6 +779,7 @@ func runCompanionService(name string, announce bool) error {
 		return fmt.Errorf("start port manager: %w", err)
 	}
 	named.Store = portManager.Store
+	desktopNotifier := monitor.DesktopNotifier()
 	controlServer, err := companion.StartControlWith(companion.ControlOptions{
 		Profile: profile.Name,
 		Status: func() any {
@@ -782,7 +788,7 @@ func runCompanionService(name string, announce bool) error {
 			tunnelMu.RUnlock()
 			return companionDashboardStatus{
 				Profile: profile.Name, Destination: profile.Destination, Version: buildinfo.Version, StartedAt: serviceStartedAt,
-				Tunnel: currentTunnel, Release: func() release.Status {
+				Tunnel: currentTunnel, DesktopNotifications: desktopNotifier.Available(), Release: func() release.Status {
 					releaseMu.RLock()
 					defer releaseMu.RUnlock()
 					return releaseState
@@ -839,11 +845,27 @@ func runCompanionService(name string, announce bool) error {
 		Settings: panelSettings,
 		Clients:  controlServer.PanelClients,
 		Open:     companion.OpenURL,
-		Notify:   companion.NotifyDesktop,
+		Notify:   desktopNotifier.Notify,
 		OnError:  portErrors,
 	}
 	portManager.Store.SetOnPending(autoOpen.OnPending)
 	portManager.Start(ctx)
+	// The monitor checks the service behind each open forward and notifies when
+	// one goes down or comes back, also with the panel closed.
+	healthMonitor := monitor.New(monitor.Options{
+		Targets: portManager.MonitorTargets,
+		TunnelUp: func() bool {
+			tunnelMu.RLock()
+			defer tunnelMu.RUnlock()
+			return tunnel.Connected
+		},
+		Publish:       func(remote, local int, h portsproto.ForwardHealth) { portManager.Store.SetHealth(remote, local, h) },
+		Notify:        desktopNotifier.Notify,
+		NotifyEnabled: func() bool { return autoOpen.Settings().Notify },
+		OnError:       portErrors,
+		Jitter:        monitor.DefaultJitter,
+	})
+	go healthMonitor.Run(ctx)
 	namedDone := make(chan struct{})
 	go func() {
 		named.Run(ctx)

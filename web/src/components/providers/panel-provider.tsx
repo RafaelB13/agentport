@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { toast } from 'sonner'
 import { api, BASE, errorText, portsApi } from '@/lib/api'
 import { useI18n, type Translate } from '@/lib/i18n'
+import { useHealthAlerts } from './health-alerts'
 import {
   PanelContext,
   prefersMotion,
@@ -240,6 +241,23 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     [loadState, t],
   )
 
+  const toggleMute = useCallback(
+    async (f: Forward) => {
+      try {
+        await portsApi('POST', `/forwards/${f.remote_port}/mute`, { muted: !f.muted })
+        toast.success(
+          f.muted
+            ? t('Alerts on for :{port}', { port: f.remote_port })
+            : t('Alerts muted for :{port}', { port: f.remote_port }),
+        )
+      } catch (error) {
+        toast.error(errorText(error))
+      }
+      await loadState()
+    },
+    [loadState, t],
+  )
+
   const rename = useCallback(
     async (f: Forward, value: string) => {
       const label = value.trim()
@@ -429,6 +447,8 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     }
   }, [loadStatus, loadSettings, loadProfiles, loadState, loadDetected])
 
+  useHealthAlerts(forwards, status, settings, portInfo, t)
+
   const detected = useMemo(
     () => [...portInfo.values()].filter((p) => !p.forwarded).sort((a, b) => a.port - b.port),
     [portInfo],
@@ -461,6 +481,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     closePorts,
     closeAll,
     togglePin,
+    toggleMute,
     rename,
     editForward,
     reopen,

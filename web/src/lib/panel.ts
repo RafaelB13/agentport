@@ -66,6 +66,7 @@ export interface Panel {
   closePorts: (remotes: number[]) => Promise<void>
   closeAll: () => Promise<void>
   togglePin: (forward: Forward) => Promise<void>
+  toggleMute: (forward: Forward) => Promise<void>
   rename: (forward: Forward, label: string) => Promise<void>
   editForward: (remote: number, changes: ForwardChanges) => Promise<void>
   reopen: (closed: ClosedForward, changes?: ReopenChanges) => Promise<void>

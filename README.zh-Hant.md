@@ -343,12 +343,13 @@ agentport companion open m2
 
 ```bash
 agentport ports m2
+agentport forward 5173 --profile m2
 agentport forwards --profile m2
 agentport unforward 5173 --profile m2
 agentport companion open m2
 ```
 
-`ports` 列出伺服器上正在監聽的連接埠，並標示已轉送的連接埠；`forwards` 列出已轉送的連接埠；`unforward` 關閉一個連接埠（或以 `--all` 全部關閉）；`companion open` 開啟面板。沒有任何指令可以從終端機開啟連接埠：連接埠要在面板中開啟。
+`ports` 列出伺服器上正在監聽的連接埠，並標示已轉送的連接埠；`forward` 開啟一個連接埠，與面板中的 **開啟連接埠** 相同，並印出其網址（`5173:3000` 可指定本機連接埠，`--open` 會在瀏覽器中開啟）；`forwards` 列出已轉送的連接埠；`unforward` 關閉一個連接埠（或以 `--all` 全部關閉）；`companion open` 開啟面板。
 
 沒有代理程式時少了什麼：沒有人會代你要求連接埠，因此也沒有要核准的要求。MCP 工具、**代理程式的請求** 卡片，以及 `agentport requests`、`approve` 與 `deny` 指令，都只適用於代理程式送出的要求。之後可以用 `agentport connect m2` 加入代理程式。
 
@@ -375,6 +376,8 @@ agentport companion open m2
 **代理程式的請求** 會出現在分頁上方，每個要求一張卡片：連接埠、理由、代理程式與資料夾、核准的有效期（此工作階段、一小時，或直到你關閉為止），以及 **核准** 與 **拒絕**。批次要求會變成一張附有勾選框的卡片。若本機連接埠已被占用，卡片會提供改用其他可用連接埠或停止該程式的選項（見[主機上被占用的連接埠](#主機上被占用的連接埠)）。按 A 與 R 會核准與拒絕最早的要求。
 
 **頂端列與狀態列。** 頂端列有目前的伺服器，以及切換這台電腦上各伺服器的選單（在仍有已開啟連接埠時切換，會詢問要關閉或保留，並可選擇記住這個選擇），還有搜尋、核准政策（每次都詢問，或在此工作階段記住）、通知、代理程式提出要求時自動開啟面板、語言、主題、說明、專案連結與停止 Companion。狀態列顯示通道、進行中的代理程式工作階段、已開啟的連接埠、面板位址與版本。通道中斷時，會有警示完整顯示最後一次錯誤。
+
+**停止提醒。** 即使面板關閉，Companion 也會大約每 10 秒檢查每個已開啟連接埠背後的服務：它連線到本機連接埠，若伺服器立刻關閉連線，就表示伺服器的連接埠上沒有任何服務回應。狀態要連續兩次檢查一致才算改變，通道中斷時不會檢查。服務停止或恢復時，若通知已開啟，Companion 會顯示系統通知（「next-server (:3025) 已停止回應」、「… 已恢復，中斷了 2 min」），每個連接埠每分鐘最多一則：macOS 使用 `osascript`，Linux 使用 `notify-send`；在 Windows 上則由面板顯示瀏覽器通知。該列會出現紅色的 **已停止** 標籤，提示會說明停止多久與原因；服務恢復時會短暫顯示綠色的 **已恢復**。在詳細資料、列選單或搜尋中使用 **將提醒設為靜音**，可讓單一連接埠不再提醒。`forwards_list` 與 `agentport forwards` 會顯示相同的狀態：`up`、`down` 或 `unknown`、開始時間與最後一次錯誤。
 
 **主題。** 淺色、柔和的深色（石板灰，而不是接近純黑），或系統，會自動跟隨作業系統的外觀。可用主題按鈕或搜尋（`>主題`）切換。
 
@@ -412,7 +415,7 @@ agentport hosts
 | 工具 | 輸入 | 回傳 |
 | --- | --- | --- |
 | `agentport_status` | 無 | **現在可用。** 通道狀態、agentport 版本，以及是否有更新的穩定發行版本（若有，會建議執行 `agentport upgrade`）。 |
-| `ports_list` | `include_system?`、`only_user?` | 伺服器上正在監聽的 TCP 連接埠：連接埠、bind 位址、協定、PID、程序、簡短指令列，以及是否已有轉發。 |
+| `ports_list` | `include_system?`、`only_user?` | 伺服器上正在監聽的 TCP 連接埠：連接埠、bind 位址、PID、程序、簡短指令列、顯示名稱（compose 服務、容器，或專案與框架，例如 `db (shop)` 或 `site · Next.js`）、由 Docker 或 Podman 發布時的映像檔與 compose 標籤、可讀取時擁有者的 CPU（自上次掃描起）與記憶體，以及是否已有轉發。 |
 | `ports_forward` | `reason`、`group?`、`ports[]`，每項為 `{remote_port, label?, path?}` | 以一筆批次要求向你請求核准。對每個連接埠回傳狀態（`active`、`pending_approval`、`denied`、`skipped`）、實際使用的本機連接埠、含 `path` 的網址，以及啟用具名位址時的 `name` 與 `named_url`（例如 `http://site.m2.localhost:47080`），代理程式會優先把它提供給你。最多等待 2 分鐘；若你尚未回覆，會回傳 `pending_approval`，代理程式之後可以再呼叫 `forwards_list` 查詢。 |
 | `ports_unforward` | `ports[]` 或 `all` | 關閉本工作階段的轉發。絕不會關閉屬於其他工作階段的連接埠。 |
 | `forwards_list` | 無 | 目前作用中的轉發，含來源（代理程式、自動或手動）、啟用時間與位元組數，以及啟用具名位址時的 `named_url`。其他工作階段的轉發會標示出來，本工作階段無法關閉它們。 |

@@ -470,15 +470,17 @@ Pela linha de comando:
 
 ```bash
 agentport ports m2
+agentport forward 5173 --profile m2
 agentport forwards --profile m2
 agentport unforward 5173 --profile m2
 agentport companion open m2
 ```
 
 `ports` lista as portas em escuta do servidor e marca as que já estão
-encaminhadas, `forwards` lista as portas encaminhadas, `unforward` fecha uma
-(ou todas, com `--all`) e `companion open` abre o painel. Não existe comando que
-abra uma porta pelo terminal: as portas são abertas no painel.
+encaminhadas, `forward` abre uma porta, como **Abrir porta** no painel, e
+imprime a URL dela (`5173:3000` escolhe a porta local, `--open` abre no
+navegador), `forwards` lista as portas encaminhadas, `unforward` fecha uma (ou
+todas, com `--all`) e `companion open` abre o painel.
 
 O que você não tem sem agente: ninguém pede portas por você, então não há
 pedidos para aprovar. As ferramentas MCP, os cartões de **Pedidos do agente** e
@@ -549,6 +551,21 @@ notificações, a abertura automática do painel quando um agente pede, o idioma
 o tema, a ajuda, o link do projeto e a parada do Companion. A barra de status
 mostra o túnel, as sessões de agente ativas, as portas abertas, o endereço do
 painel e a versão. Quando o túnel cai, um alerta mostra o último erro completo.
+
+**Alertas de queda.** O Companion verifica o serviço de cada porta aberta a
+cada 10 segundos, mais ou menos, mesmo com o painel fechado: ele se conecta à
+porta local, e uma conexão que o servidor fecha na hora quer dizer que nada
+responde na porta do servidor. Uma mudança só vale depois de duas verificações
+seguidas, e nenhuma verificação roda com o túnel caído. Quando um serviço cai ou
+volta, e as notificações estão ligadas, o Companion mostra uma notificação do
+sistema ("next-server (:3025) caiu", "… voltou depois de 2 min"), no máximo
+uma por porta por minuto: `osascript` no macOS, `notify-send` no Linux; no
+Windows o painel mostra uma notificação do navegador. A linha ganha um selo
+vermelho **Fora do ar**, cuja dica diz há quanto tempo e por quê, e um
+**Voltou** verde por alguns segundos quando o serviço volta. **Silenciar
+alertas**, nos detalhes, no menu da linha ou na busca, silencia uma porta.
+`forwards_list` e `agentport forwards` mostram o mesmo estado: `up`, `down` ou
+`unknown`, desde quando e o último erro.
 
 **Temas.** Claro, um escuro suave (cinza-ardósia, não quase preto) ou sistema,
 que acompanha a aparência do sistema operacional automaticamente. Escolha pelo
@@ -624,7 +641,7 @@ O agente enxerga estas ferramentas pelo servidor MCP no servidor.
 | Ferramenta | Entrada | Retorna |
 | --- | --- | --- |
 | `agentport_status` | nenhuma | **Disponível agora.** O estado do túnel, a versão do agentport e se existe um release estável mais novo (nesse caso recomenda `agentport upgrade`). |
-| `ports_list` | `include_system?`, `only_user?` | As portas TCP em escuta no servidor: porta, endereço de bind, protocolo, PID, processo, uma linha de comando curta e se já existe um forward. |
+| `ports_list` | `include_system?`, `only_user?` | As portas TCP em escuta no servidor: porta, endereço de bind, PID, processo, uma linha de comando curta, um nome de exibição (o serviço do compose, o container, ou o projeto e o framework, como `db (shop)` ou `site · Next.js`), a imagem e os labels do compose quando o Docker ou o Podman publica a porta, a CPU (desde o scan anterior) e a memória do dono quando legíveis, e se já existe um forward. |
 | `ports_forward` | `reason`, `group?`, `ports[]` de `{remote_port, label?, path?}` | Pede a sua aprovação como um pedido em lote. Para cada porta retorna o estado (`active`, `pending_approval`, `denied`, `skipped`), a porta local realmente usada, a URL com o `path` e, com os endereços nomeados ligados, `name` e `named_url` (como `http://site.m2.localhost:47080`), que o agente passa a você primeiro. Espera até 2 minutos; se você não respondeu, retorna `pending_approval`, e o agente pode consultar `forwards_list` depois. |
 | `ports_unforward` | `ports[]` ou `all` | Fecha os forwards desta sessão. Nunca fecha uma porta de outra sessão. |
 | `forwards_list` | nenhuma | Os forwards ativos com a origem (agente, automático ou manual), o tempo ativo, os bytes e, com os endereços nomeados ligados, `named_url`. Os forwards de outras sessões aparecem marcados como tais e não podem ser fechados por esta sessão. |

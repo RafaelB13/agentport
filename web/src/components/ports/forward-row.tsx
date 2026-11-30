@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, Copy, EllipsisVertical, ExternalLink, Pencil, Pin, X } from 'lucide-react'
+import { Bell, BellOff, ChevronDown, Copy, EllipsisVertical, ExternalLink, Pencil, Pin, X } from 'lucide-react'
 import { Tip } from '@/components/tip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,14 +13,17 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { copyText } from '@/lib/clipboard'
-import { remoteProcessName } from '@/lib/format'
+import { fmtDuration } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { openUrl, rawUrl } from '@/lib/named'
 import { usePanel } from '@/lib/panel'
+import { serviceName } from '@/lib/service'
 import type { Forward } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { PortRoute } from './common'
 import { ForwardDetails } from './details'
+import { ServiceBadges } from './service-badges'
+import { UsageText } from './usage-text'
 
 export interface ForwardRowProps {
   forward: Forward
@@ -36,9 +39,61 @@ export interface ForwardRowProps {
   onClose: () => void
 }
 
+// HealthBadge is the monitor's verdict on the service behind a port: a red
+// Down badge whose tooltip says for how long and why, and a short green flash
+// when the service is back. Nothing shows while the tunnel itself is down:
+// the status bar reports that.
+export function HealthBadge({ forward: f }: { forward: Forward }) {
+  const { t } = useI18n()
+  const { status } = usePanel()
+  const state = f.health?.state
+  const last = useRef(state)
+  const [flash, setFlash] = useState(false)
+
+  useEffect(() => {
+    const was = last.current
+    last.current = state
+    if (was !== 'down' || state !== 'up') return
+    setFlash(true)
+    const timer = setTimeout(() => setFlash(false), 4000)
+    return () => clearTimeout(timer)
+  }, [state])
+
+  if (status?.tunnel && !status.tunnel.connected) return null
+  if (state === 'down' && f.health) {
+    const seconds = (Date.now() - Date.parse(f.health.since)) / 1000
+    return (
+      <Tip
+        side="top"
+        label={
+          <span className="flex max-w-80 flex-col gap-0.5">
+            <span className="font-semibold">{t('Down for {time}', { time: fmtDuration(t, seconds) })}</span>
+            {f.health.last_error && <span className="break-words text-muted-foreground">{f.health.last_error}</span>}
+          </span>
+        }
+      >
+        <span className="inline-flex rounded-md" tabIndex={0}>
+          <Badge variant="danger" className="gap-1">
+            <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+            {t('Down')}
+          </Badge>
+        </span>
+      </Tip>
+    )
+  }
+  if (flash) {
+    return (
+      <Badge variant="success" className="gap-1 motion-safe:animate-pulse" role="status">
+        {t('Back up')}
+      </Badge>
+    )
+  }
+  return null
+}
+
 export function ForwardBadges({ forward: f }: { forward: Forward }) {
   const { t } = useI18n()
-  const badges: ReactNode[] = []
+  const badges: ReactNode[] = [<HealthBadge key="health" forward={f} />]
   if (f.state === 'active') {
     badges.push(
       <Badge key="live" variant="success" className="gap-1">
@@ -77,6 +132,17 @@ export function ForwardBadges({ forward: f }: { forward: Forward }) {
       </Badge>,
     )
   }
+  if (f.muted) {
+    badges.push(
+      <Tip key="muted" label={t('Down/up alerts are muted for this port')}>
+        <span className="inline-flex" aria-label={t('Alerts muted')}>
+          <Badge variant="muted" className="px-1.5">
+            <BellOff className="size-3" aria-hidden="true" />
+          </Badge>
+        </span>
+      </Tip>,
+    )
+  }
   return <>{badges}</>
 }
 
@@ -85,7 +151,8 @@ export function ForwardRow(props: ForwardRowProps) {
   const { t } = useI18n()
   const panel = usePanel()
   const leaving = panel.leaving.has(f.remote_port)
-  const name = f.label || remoteProcessName(panel.portInfo.get(f.remote_port)) || t('No name')
+  const info = panel.portInfo.get(f.remote_port)
+  const name = f.label || serviceName(info) || t('No name')
   // The named address is the primary link; the localhost one stays one click away.
   const href = openUrl(f)
   const local = rawUrl(f)
@@ -136,6 +203,7 @@ export function ForwardRow(props: ForwardRowProps) {
                 </span>
               </Tip>
             )}
+            <ServiceBadges info={info} className="hidden shrink sm:inline-flex" />
             <span className="hidden shrink-0 items-center gap-1 lg:flex">
               <ForwardBadges forward={f} />
             </span>
@@ -190,6 +258,7 @@ function RowActions({
   const pinLabel = f.pinned ? t('Unpin') : t('Pin')
   return (
     <div className="flex items-center gap-0.5">
+      <UsageText info={panel.portInfo.get(f.remote_port)} />
       <Tip label={t('Open in a new tab')}>
         <Button asChild size="sm" className="h-8 gap-1.5 px-2.5 max-md:size-8 max-md:px-0">
           <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t('Open in a new tab')}>
@@ -255,6 +324,10 @@ function RowActions({
             <DropdownMenuItem onSelect={onEdit}>
               <Pencil />
               {t('Edit')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void panel.toggleMute(f)}>
+              {f.muted ? <Bell /> : <BellOff />}
+              {f.muted ? t('Unmute alerts') : t('Mute alerts')}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={onToggleDetails}>
               <ChevronDown />

@@ -242,3 +242,25 @@ func (h *handler) checkLocal(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, check)
 }
+
+type muteBody struct {
+	Muted bool `json:"muted"`
+}
+
+// muteForward turns the down/up notifications of one forward off or on.
+func (h *handler) muteForward(w http.ResponseWriter, r *http.Request) {
+	remote, ok := remoteParam(w, r)
+	if !ok {
+		return
+	}
+	var body muteBody
+	if !decode(w, r, &body) {
+		return
+	}
+	info, err := h.store.SetMuted(remote, body.Muted)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, info)
+}

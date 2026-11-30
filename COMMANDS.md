@@ -365,6 +365,7 @@ agentport requests [--profile NOME]
 agentport approve <request-id> (--all | --port N) [--local N] [--duration session|1h|pin] [--profile NOME]
 agentport deny <request-id> [--profile NOME]
 agentport forwards [--profile NOME] [--json]
+agentport forward <porta-remota>[:<porta-local>] [mais portas...] [--profile NOME] [--label TEXTO] [--path /x] [--duration session|1h|pin] [--open] [--json]
 agentport unforward <porta...> [--profile NOME]
 agentport unforward --all [--profile NOME]
 agentport hosts
@@ -373,17 +374,48 @@ agentport hosts
 - `ports` sem perfil lista as portas da máquina em que roda (o servidor, quando
   executado lá). Com perfil, roda a listagem no servidor por SSH e marca as
   portas que este Companion já encaminha.
+- A coluna `NAME` (e `display_name` no `--json`) diz o que roda na porta: o
+  serviço do compose (`db (shop)`) ou o container, quando a porta é publicada
+  pelo Docker ou pelo Podman (consultados pelo socket local ou pela CLI, com
+  1,5 s de limite); senão o projeto da pasta de trabalho e o framework da linha
+  de comando (`site · Next.js`); senão o nome do processo. Sem Docker, sem
+  permissão no socket ou com o daemon lento, os campos do container ficam vazios.
+- `cpu_percent` e `mem_bytes` no `--json` dizem quanto o dono da porta usa: o
+  cgroup do container ou, senão, o processo que escuta (sem os filhos). A CPU é
+  a fatia de um núcleo desde a execução anterior, que fica guardada em
+  `usage-samples.json` na pasta de cache do agentport; a primeira execução só
+  traz a memória. No macOS a memória e a CPU vêm do `ps`; containers do Docker
+  Desktop rodam numa VM e ficam sem esses números.
 - `approve --all` aprova todas as portas do pedido; `--port N` aprova só essa e
   pula as demais. Se a porta local estiver ocupada, outra livre é usada e o
   resultado diz qual.
 - `--duration session` (padrão) vale enquanto a sessão do agente durar; `1h` fecha
   sozinho depois de uma hora; `pin` fica aberta até você fechar.
+- `forward` abre portas do servidor sem agente nem pedido, como **Abrir porta**
+  no painel: o forward é seu (origem `manual`, selo **Você** no painel).
+  `5173:3000` abre a porta 5173 do servidor na porta local 3000; sem porta local,
+  usa o mesmo número e, se ela estiver ocupada, outra livre, dizendo qual. Imprime
+  a URL de cada porta (e o endereço `*.localhost`, quando o Companion der um).
+  `--label` e `--path` dão nome e caminho à porta, `--duration` funciona como em
+  `approve`, `--open` abre a URL no navegador e `--json` imprime JSON. Exemplo:
+  `agentport forward 5173 --profile m2`.
 - `unforward` fecha a porta mesmo que outro agente ou o painel a use. Um agente
   só solta o próprio uso dela (`ports_unforward`).
 - `forwards` mostra também a coluna `NAMED URL`, o endereço nomeado de cada porta
   (veja abaixo); `--json` traz `name`, `custom_name` e `named_url`.
 - `hosts` imprime linhas opcionais do `/etc/hosts` para os endereços nomeados
   atuais. Ele nunca edita o arquivo.
+- `forwards` mostra na coluna `HEALTH` (e em `health` no `--json`, como em
+  `forwards_list`) se o serviço atrás da porta responde: `up`, `down` ou
+  `unknown`, desde quando (`since`) e o último erro (`last_error`). O Companion
+  verifica cada porta aberta a cada 10 s, mais ou menos (2 s de limite), mesmo
+  com o painel fechado, e não verifica com o túnel caído. Uma mudança vale depois
+  de duas verificações seguidas. Quando um serviço cai ou volta, ele mostra uma
+  notificação do sistema (`osascript` no macOS, `notify-send` no Linux; no
+  Windows, só a notificação do navegador, com o painel aberto), no máximo uma por
+  porta por minuto, se as notificações do painel estiverem ligadas. O painel
+  silencia uma porta com **Silenciar alertas** (*Mute alerts*), que fica salvo
+  com a porta.
 
 O Companion do perfil precisa estar rodando (`agentport companion start NOME`).
 Sem ele, os comandos dizem como iniciá-lo.

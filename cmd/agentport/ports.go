@@ -19,19 +19,23 @@ import (
 	"github.com/rafaelb13/agentport/internal/companion"
 	"github.com/rafaelb13/agentport/internal/i18n"
 	"github.com/rafaelb13/agentport/internal/mcpserver"
+	"github.com/rafaelb13/agentport/internal/paths"
 	"github.com/rafaelb13/agentport/internal/ports"
+	"github.com/rafaelb13/agentport/internal/portscan"
 	"github.com/rafaelb13/agentport/internal/portsproto"
 )
 
 // valueFlags are the port commands' flags that take a value, so the parser knows
 // which word after them is not a positional argument.
-var valueFlags = map[string]bool{"--profile": true, "--port": true, "--local": true, "--duration": true}
+var valueFlags = map[string]bool{"--profile": true, "--port": true, "--local": true, "--duration": true, "--label": true, "--path": true}
 
-// splitArgs separates flags from positional arguments, in any order.
+// splitArgs separates flags from positional arguments, in any order. A word
+// such as "-1" is a (wrong) port number, not a flag, so it stays positional and
+// the command can say it is not a port.
 func splitArgs(args []string) (flags, positional []string) {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
-		if !strings.HasPrefix(arg, "-") {
+		if !strings.HasPrefix(arg, "-") || (len(arg) > 1 && arg[1] >= '0' && arg[1] <= '9') {
 			positional = append(positional, arg)
 			continue
 		}
@@ -137,6 +141,12 @@ func runPorts(args []string) error {
 	}
 	var entries []mcpserver.ListEntry
 	if len(positional) == 0 {
+		// Each run is a new process (the Companion runs this over SSH for every
+		// scan), so the CPU samples that give the next run its CPU share are
+		// kept in the cache folder.
+		if path, err := paths.Dir("usage-samples.json"); err == nil {
+			portscan.KeepUsageSamples(path)
+		}
 		local, err := mcpserver.ListPorts(context.Background(), nil, nil, *all, false)
 		if err != nil {
 			return err
@@ -163,13 +173,17 @@ func runPorts(args []string) error {
 		return nil
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "PORT\tBIND\tPID\tPROCESS\tUSER\tFORWARDED\tCOMMAND")
+	fmt.Fprintln(tw, "PORT\tNAME\tBIND\tPID\tPROCESS\tUSER\tFORWARDED\tCOMMAND")
 	for _, e := range entries {
 		forwarded := ""
 		if e.Forwarded != nil {
 			forwarded = e.Forwarded.URL
 		}
-		fmt.Fprintf(tw, "%d\t%s\t%d\t%s\t%s\t%s\t%s\n", e.Port, e.Bind, e.PID, e.Process, e.User, forwarded, e.Cmdline)
+		name := e.DisplayName
+		if name == "" {
+			name = "-"
+		}
+		fmt.Fprintf(tw, "%d\t%s\t%s\t%d\t%s\t%s\t%s\t%s\n", e.Port, name, e.Bind, e.PID, e.Process, e.User, forwarded, e.Cmdline)
 	}
 	return tw.Flush()
 }
@@ -376,13 +390,17 @@ func runForwards(args []string) error {
 		return nil
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "REMOTE\tLOCAL\tSTATE\tORIGIN\tOWNERS\tURL\tNAMED URL")
+	fmt.Fprintln(tw, "REMOTE\tLOCAL\tSTATE\tHEALTH\tORIGIN\tOWNERS\tURL\tNAMED URL")
 	for _, f := range st.Forwards {
+		health := "-"
+		if f.Health != nil {
+			health = f.Health.State
+		}
 		named := f.NamedURL
 		if named == "" {
 			named = "-"
 		}
-		fmt.Fprintf(tw, "%d\t%d\t%s\t%s\t%s\t%s\t%s\n", f.RemotePort, f.LocalPort, f.State, f.Origin, strings.Join(f.Owners, ","), f.URL, named)
+		fmt.Fprintf(tw, "%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n", f.RemotePort, f.LocalPort, f.State, health, f.Origin, strings.Join(f.Owners, ","), f.URL, named)
 	}
 	return tw.Flush()
 }

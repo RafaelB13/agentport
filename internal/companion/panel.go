@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/rafaelb13/agentport/internal/i18n"
+	"github.com/rafaelb13/agentport/internal/monitor"
 	"github.com/rafaelb13/agentport/internal/ports"
 )
 
@@ -261,37 +262,10 @@ func OpenURL(url string) error {
 }
 
 // NotifyDesktop shows a system notification. It is best effort: on Windows
-// nothing is shown, and on Linux a missing notify-send is not an error.
+// nothing is shown, and on Linux a missing notify-send is not an error. The
+// text reaches osascript as arguments, never as AppleScript source.
 func NotifyDesktop(title, body string) error {
-	switch runtime.GOOS {
-	case "darwin":
-		script := fmt.Sprintf("display notification %s with title %s", appleScriptString(body), appleScriptString(title))
-		return runDetached("osascript", "-e", script)
-	case "windows":
-		return nil
-	default:
-		if _, err := exec.LookPath("notify-send"); err != nil {
-			return nil
-		}
-		return runDetached("notify-send", title, body)
-	}
-}
-
-func runDetached(name string, args ...string) error {
-	command := exec.Command(name, args...)
-	if err := command.Start(); err != nil {
-		return err
-	}
-	_ = command.Process.Release()
-	return nil
-}
-
-// appleScriptString quotes s for AppleScript, so a remote agent name cannot end the script.
-func appleScriptString(s string) string {
-	s = strings.ReplaceAll(s, `\`, `\\`)
-	s = strings.ReplaceAll(s, `"`, `\"`)
-	s = strings.ReplaceAll(s, "\n", " ")
-	return `"` + s + `"`
+	return monitor.DesktopNotifier().Notify(title, body)
 }
 
 // panelLanguages are the languages the panel ships with, besides English.

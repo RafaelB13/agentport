@@ -102,6 +102,7 @@ type Record struct {
 	Group      string    `json:"group,omitempty"`
 	Origin     string    `json:"origin"`
 	Pinned     bool      `json:"pinned"`
+	Muted      bool      `json:"muted,omitempty"`
 	ExpiresAt  time.Time `json:"expires_at,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
 	// Name is the named-address name the user chose; AssignedName is the name the
@@ -180,6 +181,10 @@ type entry struct {
 	// customName is the name the user chose; assigned is the name the forward
 	// has now (see assignNamesLocked).
 	customName, assigned string
+	// muted silences the down/up notifications; health is the monitor's last
+	// verdict (nil before the first one).
+	muted  bool
+	health *portsproto.ForwardHealth
 }
 
 type pendingItem struct {
@@ -677,7 +682,7 @@ func (s *Store) Restore(records []Record) {
 		}
 		s.forwards[r.RemotePort] = &entry{
 			remote: r.RemotePort, local: r.LocalPort, label: r.Label, path: r.Path, group: r.Group,
-			origin: r.Origin, owners: map[string]bool{}, pinned: r.Pinned, expiresAt: r.ExpiresAt,
+			origin: r.Origin, owners: map[string]bool{}, pinned: r.Pinned, muted: r.Muted, expiresAt: r.ExpiresAt,
 			createdAt: r.CreatedAt, endedAt: now, reserved: true,
 			customName: restoredName(r.Name), assigned: restoredName(r.AssignedName),
 		}
@@ -882,12 +887,18 @@ func (s *Store) infoLocked(f *entry, viewer string) portsproto.ForwardInfo {
 	if f.assigned == "" {
 		s.assignNamesLocked()
 	}
+	var health *portsproto.ForwardHealth
+	if f.health != nil {
+		copied := *f.health
+		health = &copied
+	}
 	return portsproto.ForwardInfo{
 		RemotePort: f.remote, LocalPort: f.local, URL: portsproto.URL(f.local, f.path),
 		Name: f.assigned, CustomName: f.customName, NamedURL: s.namedURLLocked(f),
 		Label: f.label, Path: f.path, Group: f.group, Origin: f.origin, State: state,
 		Owners: s.ownerNamesLocked(f), Mine: viewer != "" && f.owners[viewer], Pinned: f.pinned,
 		CreatedAt: f.createdAt, UptimeSeconds: int64(now.Sub(f.createdAt) / time.Second),
+		Muted: f.muted, Health: health,
 	}
 }
 
@@ -895,7 +906,7 @@ func (s *Store) snapshotLocked() []Record {
 	out := []Record{}
 	for _, f := range s.forwards {
 		out = append(out, Record{RemotePort: f.remote, LocalPort: f.local, Label: f.label, Path: f.path,
-			Group: f.group, Origin: f.origin, Pinned: f.pinned, ExpiresAt: f.expiresAt, CreatedAt: f.createdAt,
+			Group: f.group, Origin: f.origin, Pinned: f.pinned, Muted: f.muted, ExpiresAt: f.expiresAt, CreatedAt: f.createdAt,
 			Name: f.customName, AssignedName: f.assigned})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].RemotePort < out[j].RemotePort })

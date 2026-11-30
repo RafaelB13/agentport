@@ -12,17 +12,36 @@ import (
 )
 
 // DetectedPort is a port the server listens on, with the process that owns it.
-// Cwd and the command line are empty when the server does not show them.
+// Cwd and the command line are empty when the server does not show them. The
+// display name, container, project and framework come from the server's scan
+// (portscan); an older server leaves them empty and the panel falls back to
+// the process name.
 type DetectedPort struct {
-	Port      int    `json:"port"`
-	Bind      string `json:"bind"`
-	PID       int    `json:"pid,omitempty"`
-	Process   string `json:"process,omitempty"`
-	Cmdline   string `json:"cmdline,omitempty"`
-	User      string `json:"user,omitempty"`
-	Cwd       string `json:"cwd,omitempty"`
-	Forwarded bool   `json:"forwarded"`
-	LocalPort int    `json:"local_port,omitempty"`
+	Port           int    `json:"port"`
+	Bind           string `json:"bind"`
+	DisplayName    string `json:"display_name,omitempty"`
+	PID            int    `json:"pid,omitempty"`
+	Process        string `json:"process,omitempty"`
+	Cmdline        string `json:"cmdline,omitempty"`
+	User           string `json:"user,omitempty"`
+	Cwd            string `json:"cwd,omitempty"`
+	Container      string `json:"container,omitempty"`
+	ContainerID    string `json:"container_id,omitempty"`
+	Image          string `json:"image,omitempty"`
+	ContainerPort  string `json:"container_port,omitempty"`
+	ComposeProject string `json:"compose_project,omitempty"`
+	ComposeService string `json:"compose_service,omitempty"`
+	ComposeDir     string `json:"compose_dir,omitempty"`
+	Engine         string `json:"engine,omitempty"`
+	Project        string `json:"project,omitempty"`
+	ProjectDir     string `json:"project_dir,omitempty"`
+	Framework      string `json:"framework,omitempty"`
+	// CPUPercent and MemBytes are what the owner uses on the server: its CPU
+	// share since the server's previous scan and its resident memory.
+	CPUPercent *float64 `json:"cpu_percent,omitempty"`
+	MemBytes   int64    `json:"mem_bytes,omitempty"`
+	Forwarded  bool     `json:"forwarded"`
+	LocalPort  int      `json:"local_port,omitempty"`
 }
 
 // Detector lists the server's listening ports. refresh asks for a scan that

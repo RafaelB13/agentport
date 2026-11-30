@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/rafaelb13/agentport/internal/portscan"
@@ -101,7 +102,8 @@ func (f *fakeBridge) serve(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/forwards":
 		_ = json.NewEncoder(w).Encode(portsproto.ForwardsResponse{Forwards: []portsproto.ForwardInfo{
 			{RemotePort: 3000, LocalPort: 3000, URL: "http://localhost:3000", Name: "web", NamedURL: "http://web.m2.localhost:47080",
-				Origin: "agent", State: "active", Mine: true, Owners: []string{"claude-code"}},
+				Origin: "agent", State: "active", Mine: true, Owners: []string{"claude-code"},
+				Health: &portsproto.ForwardHealth{State: portsproto.HealthDown, Since: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC), LastError: "connection closed by the server"}},
 		}})
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/forwards/unforward":
 		var req portsproto.UnforwardRequest
@@ -205,6 +207,95 @@ func TestPortsListMergesForwardedAndHidesSshd(t *testing.T) {
 	for _, want := range []string{`"port":3000`, `"forwarded":{"local_port":3000,"url":"http://localhost:3000","named_url":"http://web.m2.localhost:47080","mine":true}`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("ports_list %s does not contain %s", text, want)
+		}
+	}
+}
+
+func TestPortsListNamesContainersAndProjects(t *testing.T) {
+	bridge := newFakeBridge(t)
+	session, _ := portsSession(t, bridge, func(context.Context, portscan.Options) ([]portscan.Listener, error) {
+		return []portscan.Listener{
+			{Port: 3000, Bind: "127.0.0.1", PID: 42, Process: "node", Cmdline: "node node_modules/.bin/next dev",
+				Cwd: "/home/dev/site", Project: "site", ProjectDir: "/home/dev/site", Framework: "Next.js", DisplayName: "site · Next.js"},
+			{Port: 15432, Bind: "0.0.0.0", PID: 900, Process: "docker-proxy", Container: "shop-db-1", ContainerID: "8dfafdbc3a40",
+				Image: "postgres:16", ContainerPort: "5432/tcp", ComposeProject: "shop", ComposeService: "db",
+				ComposeDir: "/home/dev/shop", Engine: "docker", Framework: "PostgreSQL"},
+			{Port: 8080, Bind: "127.0.0.1", PID: 43, Process: "python3"},
+		}, nil
+	})
+	text, isErr := callText(t, session, "ports_list", map[string]any{})
+	if isErr {
+		t.Fatalf("error: %s", text)
+	}
+	var body struct {
+		Ports []ListEntry `json:"ports"`
+	}
+	if err := json.Unmarshal([]byte(text), &body); err != nil {
+		t.Fatalf("decode %s: %v", text, err)
+	}
+	if len(body.Ports) != 3 {
+		t.Fatalf("ports = %+v", body.Ports)
+	}
+	site, db, plain := body.Ports[0], body.Ports[1], body.Ports[2]
+	if site.DisplayName != "site · Next.js" || site.Project != "site" || site.Framework != "Next.js" || site.ProjectDir != "/home/dev/site" {
+		t.Errorf("site = %+v", site)
+	}
+	// The scan left DisplayName empty: ListPorts names it with the same rule.
+	if db.DisplayName != "db (shop)" || db.Container != "shop-db-1" || db.Image != "postgres:16" || db.ContainerPort != "5432/tcp" ||
+		db.ComposeProject != "shop" || db.ComposeService != "db" || db.ComposeDir != "/home/dev/shop" || db.Engine != "docker" ||
+		db.ContainerID != "8dfafdbc3a40" || db.Process != "docker-proxy" {
+		t.Errorf("db = %+v", db)
+	}
+	if plain.DisplayName != "python3" || strings.Contains(text, `"image":""`) {
+		t.Errorf("plain = %+v; empty fields must be left out of %s", plain, text)
+	}
+}
+
+func TestPortsListReportsResourceUse(t *testing.T) {
+	bridge := newFakeBridge(t)
+	idle, busy := 0.0, 87.5
+	session, _ := portsSession(t, bridge, func(context.Context, portscan.Options) ([]portscan.Listener, error) {
+		return []portscan.Listener{
+			{Port: 3000, Bind: "127.0.0.1", PID: 42, Process: "node", CPUPercent: &idle, MemBytes: 84 << 20},
+			{Port: 5432, Bind: "127.0.0.1", PID: 7, Process: "postgres", CPUPercent: &busy, MemBytes: 2 << 30},
+			{Port: 8080, Bind: "127.0.0.1", PID: 43, Process: "python3", MemBytes: 1 << 20}, // first scan: memory only
+		}, nil
+	})
+	text, isErr := callText(t, session, "ports_list", map[string]any{})
+	if isErr {
+		t.Fatalf("error: %s", text)
+	}
+	for _, want := range []string{`"cpu_percent":0,"mem_bytes":88080384`, `"cpu_percent":87.5,"mem_bytes":2147483648`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("ports_list %s does not contain %s", text, want)
+		}
+	}
+	var body struct {
+		Ports []ListEntry `json:"ports"`
+	}
+	if err := json.Unmarshal([]byte(text), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Ports[2].CPUPercent != nil || body.Ports[2].MemBytes != 1<<20 {
+		t.Errorf("first-scan entry = %+v; want memory and no cpu_percent", body.Ports[2])
+	}
+}
+
+func TestPortsListDescriptionNamesTheNewFields(t *testing.T) {
+	bridge := newFakeBridge(t)
+	session, _ := portsSession(t, bridge, nil)
+	list, err := session.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range list.Tools {
+		if tool.Name != "ports_list" {
+			continue
+		}
+		for _, must := range []string{"display_name", "image", "compose", "framework", "cpu_percent", "mem_bytes"} {
+			if !strings.Contains(tool.Description, must) {
+				t.Errorf("ports_list description does not mention %q: %q", must, tool.Description)
+			}
 		}
 	}
 }
@@ -321,12 +412,15 @@ func TestPortsUnforwardSendsAllOrPorts(t *testing.T) {
 	}
 }
 
-func TestForwardsListShowsOwners(t *testing.T) {
+func TestForwardsListShowsOwnersAndHealth(t *testing.T) {
 	bridge := newFakeBridge(t)
 	session, _ := portsSession(t, bridge, nil)
 	text, isErr := callText(t, session, "forwards_list", map[string]any{})
 	if isErr || !strings.Contains(text, `"mine":true`) || !strings.Contains(text, `"owners":["claude-code"]`) {
 		t.Fatalf("forwards_list = %s (error %v)", text, isErr)
+	}
+	if !strings.Contains(text, `"health":{"state":"down","since":"2026-11-27T10:00:00Z","last_error":"connection closed by the server"}`) {
+		t.Fatalf("forwards_list has no health: %s", text)
 	}
 }
 

@@ -23,6 +23,16 @@ export interface Forward {
   pinned: boolean
   created_at: string
   uptime_seconds: number
+  // muted turns off the down/up alerts; health is the Companion monitor's
+  // verdict on the service behind the port (absent before the first check).
+  muted?: boolean
+  health?: ForwardHealth
+}
+
+export interface ForwardHealth {
+  state: 'up' | 'down' | 'unknown' | (string & {})
+  since: string
+  last_error?: string
 }
 
 export interface PendingPort {
@@ -68,11 +78,30 @@ export interface PortsState {
 export interface DetectedPort {
   port: number
   bind: string
+  // display_name is the server's name for the port: the compose service, the
+  // container, or the project and framework (portscan.DisplayName).
+  display_name?: string
   pid?: number
   process?: string
   cmdline?: string
   user?: string
   cwd?: string
+  container?: string
+  container_id?: string
+  image?: string
+  container_port?: string
+  compose_project?: string
+  compose_service?: string
+  compose_dir?: string
+  engine?: string
+  project?: string
+  project_dir?: string
+  framework?: string
+  // cpu_percent is the owner's CPU share since the server's previous scan
+  // (percent of one core), absent on the first scan; mem_bytes its resident
+  // memory. Both are absent when the server cannot read them.
+  cpu_percent?: number
+  mem_bytes?: number
   forwarded: boolean
   local_port?: number
 }
@@ -131,6 +160,9 @@ export interface CompanionStatus {
   started_at?: string
   tunnel?: TunnelStatus
   named?: NamedStatus
+  // desktop_notifications is false where the Companion cannot show system
+  // notifications; the panel then notifies in the browser.
+  desktop_notifications?: boolean
 }
 
 export interface PanelSettings {

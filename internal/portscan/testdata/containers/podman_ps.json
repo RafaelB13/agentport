@@ -1,0 +1,15 @@
+[
+  {
+    "AutoRemove": false,
+    "Command": ["redis-server"],
+    "Id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "Image": "docker.io/library/redis:7",
+    "Labels": {"io.podman.compose.project": "lab", "com.docker.compose.project": "lab", "com.docker.compose.service": "cache"},
+    "Names": ["lab_cache_1"],
+    "Ports": [
+      {"host_ip": "", "container_port": 6379, "host_port": 16379, "range": 1, "protocol": "tcp"},
+      {"host_ip": "127.0.0.1", "container_port": 9000, "host_port": 19000, "range": 3, "protocol": "tcp"}
+    ],
+    "State": "running"
+  }
+]
