@@ -508,7 +508,8 @@ few suggestions (screenshot in [What it is](#what-it-is)).
 
 - **Open**: the forwarded ports as `:remote → localhost:local`, with the name,
   the URL and badges (Live, **Agent** or **You**, the agent session, Pinned).
-  Each row has an **Open link** button that opens the address in a new tab,
+  Each row has an **Open link** button that opens the address (the
+  [named address](#named-addresses) when it is on) in a new tab,
   plus pin, edit, details (process, PID, user, bind address, command line,
   working directory, and a TCP and HTTP health check) and close. You can filter
   by agent session, group by group, by session or as a flat list, select
@@ -550,6 +551,54 @@ Change it with the language button or with the search (`>language`); see
 files. Connecting another server is done with `agentport setup` in a terminal; a
 connection screen in the panel is planned (see [Standalone mode](#standalone-mode)).
 
+### Named addresses
+
+Each open port also gets a named address, such as `http://site.m2.localhost:47080`
+instead of `http://localhost:3025`. The **Open link** button and the URL line of
+the **Open** tab use it; the `localhost` address stays in the details and behind
+the copy button next to the URL. The globe button in the top bar opens the
+**Named addresses** settings.
+
+- **How it works.** The local bridge (one per machine, shared by every server
+  profile) runs a small reverse proxy on `127.0.0.1` and `::1`, never on all
+  interfaces. It reads the name in the address and passes the request to the
+  local port of that forward. Bodies are streamed, and server-sent events and
+  WebSockets (Vite and Next.js hot reload) go through.
+- **Names.** The address is `<name>.<profile>.localhost`. The name comes from the
+  port's label, else the process on the server, else `p<port>` (`p3025`), in
+  lowercase letters, digits and hyphens. Two ports with the same name get `-2`,
+  `-3`, and keep them until they close, also across Companion restarts. Choose
+  your own name with **Edit**. `<remote port>.<profile>.localhost`
+  (`3025.m2.localhost`) always works too.
+- **Port 80 or 47080.** The proxy tries port 80 first, where addresses need no
+  port. On a loopback address, port 80 needs administrator rights on Linux and on
+  macOS (macOS lifts that rule only for binds on all interfaces, which agentport
+  never uses), so in practice the proxy uses the fallback port 47080 and the
+  addresses end in `:47080`. A port that another program already serves is
+  skipped. Change the fallback port in **Named addresses**; it applies to every
+  server on the machine.
+- **Browsers and other programs.** Chrome, Edge and Firefox resolve every
+  `*.localhost` name to the loopback address by themselves. On macOS the system
+  resolver does too: on macOS 26, `curl`, `getaddrinfo` and Apple's URL loading
+  system (the one Safari uses) all reach `site.m2.localhost`. If a program cannot
+  resolve the names, this command prints `/etc/hosts` lines for the current ones.
+  agentport never edits `/etc/hosts` and never needs `sudo`: add the lines
+  yourself if you want them.
+
+```bash
+agentport hosts
+```
+
+- **Dev servers.** The proxy keeps the original `Host` header (Vite accepts
+  `*.localhost` names by default) and sets `X-Forwarded-Host`,
+  `X-Forwarded-Proto` and `X-Forwarded-For`. For a server that accepts only
+  `localhost`, turn on **Send Host as localhost:&lt;port&gt;**.
+- **Errors.** An unknown name answers with a page that lists the names of that
+  server; a port that is closed answers `502` with a page that says so.
+- **Off.** Turn off **Use named addresses** to go back to `localhost` links for
+  that server. Agents get the named address as `named_url` from `ports_forward`
+  and `forwards_list`.
+
 ## Terminal
 
 The panel has a **Terminal** tab that opens a shell on the connected server, so you can run a quick command without leaving the browser. It reuses the tunnel's SSH connection (no second login), is served only to the panel on `127.0.0.1`, and accepts connections only from the panel's own page. Up to four terminals can be open at once. Closing the tab's terminal, or stopping the Companion, ends the SSH session on the server. Terminal contents are never written to logs. On Windows the terminal is not available in this version.
@@ -564,9 +613,9 @@ The agent sees these tools through the MCP server on the server.
 | --- | --- | --- |
 | `agentport_status` | none | **Available now.** The tunnel state, the agentport version, and whether a newer stable release exists (then it recommends `agentport upgrade`). |
 | `ports_list` | `include_system?`, `only_user?` | Listening TCP ports on the server: port, bind address, protocol, PID, process, a short command line, and whether a forward already exists. |
-| `ports_forward` | `reason`, `group?`, `ports[]` of `{remote_port, label?, path?}` | Asks for your approval as one batch request. For each port it returns the state (`active`, `pending_approval`, `denied`, `skipped`), the local port actually used, and the URL with `path`. It waits up to 2 minutes; if you have not answered, it returns `pending_approval`, and the agent can check `forwards_list` later. |
+| `ports_forward` | `reason`, `group?`, `ports[]` of `{remote_port, label?, path?}` | Asks for your approval as one batch request. For each port it returns the state (`active`, `pending_approval`, `denied`, `skipped`), the local port actually used, the URL with `path` and, when named addresses are on, `name` and `named_url` (such as `http://site.m2.localhost:47080`), which the agent gives you first. It waits up to 2 minutes; if you have not answered, it returns `pending_approval`, and the agent can check `forwards_list` later. |
 | `ports_unforward` | `ports[]` or `all` | Closes the forwards of this session. It never closes a port that belongs to another session. |
-| `forwards_list` | none | Active forwards with their origin (agent, automatic or manual), the time active, and bytes. Forwards of other sessions are marked as such and cannot be closed from this session. |
+| `forwards_list` | none | Active forwards with their origin (agent, automatic or manual), the time active, and bytes, and `named_url` when named addresses are on. Forwards of other sessions are marked as such and cannot be closed from this session. |
 
 The agent never chooses your local port, and no tool lets it stop a process on
 your machine. Stopping a process is your decision, taken in the panel.
@@ -689,6 +738,10 @@ For the port tools and the panel:
 - Blocked ports (22, 2375, 2376) and a limit on simultaneous forwards per profile.
 - Stopping a process on your machine is possible only from the panel, with
   confirmation, and never with administrator privileges. It is not an MCP tool.
+- The named-address proxy listens only on `127.0.0.1` and `::1`, answers only
+  `*.localhost` names (a defence against DNS rebinding), refuses proxy-style
+  requests (absolute URLs, `CONNECT`) and never forwards to the bridge or to a
+  Companion's control API.
 
 ## Updating
 

@@ -200,9 +200,10 @@ Ela é uma visão operacional: não transfere arquivos ao servidor.
 agentport doctor
 ```
 
-Verifica se há um bridge local saudável e informa endereço e PID. Para o fluxo
-com Companion, prefira `agentport companion status <perfil>`, que também inclui
-o estado do túnel.
+Verifica se há um bridge local saudável e informa endereço e PID, além da porta
+do proxy dos [endereços nomeados](#endereços-nomeados) (ou por que ele não está
+rodando). Para o fluxo com Companion, prefira `agentport companion status <perfil>`,
+que também inclui o estado do túnel e o campo `named`.
 
 ### `logs`
 
@@ -366,6 +367,7 @@ agentport deny <request-id> [--profile NOME]
 agentport forwards [--profile NOME] [--json]
 agentport unforward <porta...> [--profile NOME]
 agentport unforward --all [--profile NOME]
+agentport hosts
 ```
 
 - `ports` sem perfil lista as portas da máquina em que roda (o servidor, quando
@@ -378,6 +380,68 @@ agentport unforward --all [--profile NOME]
   sozinho depois de uma hora; `pin` fica aberta até você fechar.
 - `unforward` fecha a porta mesmo que outro agente ou o painel a use. Um agente
   só solta o próprio uso dela (`ports_unforward`).
+- `forwards` mostra também a coluna `NAMED URL`, o endereço nomeado de cada porta
+  (veja abaixo); `--json` traz `name`, `custom_name` e `named_url`.
+- `hosts` imprime linhas opcionais do `/etc/hosts` para os endereços nomeados
+  atuais. Ele nunca edita o arquivo.
 
 O Companion do perfil precisa estar rodando (`agentport companion start NOME`).
 Sem ele, os comandos dizem como iniciá-lo.
+
+### Endereços nomeados
+
+Cada porta encaminhada ganha também um endereço nomeado, como
+`http://site.m2.localhost:47080` em vez de `http://localhost:3025`. O painel usa
+esse endereço no botão **Abrir** e na linha da URL; o endereço `localhost`
+continua nos detalhes e no botão de copiar. As ferramentas MCP `ports_forward` e
+`forwards_list` devolvem `name` e `named_url`, e o agente passa o `named_url`
+para você.
+
+**Como funciona.** O bridge local, um por máquina e compartilhado por todos os
+perfis, roda um proxy reverso que escuta só em `127.0.0.1` e `::1`. Cada
+Companion envia ao bridge a tabela dos seus forwards a cada mudança e a cada 15
+segundos; o bridge descarta a tabela de um Companion que parou de enviá-la por
+90 segundos. O proxy lê o `Host` e repassa a requisição para `127.0.0.1:<porta
+local>` daquele forward, com streaming do corpo, server-sent events e upgrade
+para WebSocket (hot reload do Vite e do Next.js).
+
+- O endereço é `<nome>.<perfil>.localhost`. O nome vem do rótulo da porta, senão
+  do processo no servidor, senão `p<porta>`; usa letras minúsculas, dígitos e
+  hífens, com no máximo 63 caracteres. Nomes repetidos ganham `-2`, `-3` e ficam
+  com eles até a porta fechar, inclusive depois de reiniciar o Companion. Um nome
+  próprio se escolhe no diálogo **Editar** do painel.
+- `<porta remota>.<perfil>.localhost` (por exemplo `3025.m2.localhost`) sempre
+  funciona.
+- O cabeçalho `Host` original é mantido, e o proxy define `X-Forwarded-Host`,
+  `X-Forwarded-Proto` e `X-Forwarded-For`. A opção **Enviar Host como
+  localhost:&lt;porta&gt;** troca o `Host` para servidores que só aceitam
+  `localhost`.
+- Um nome desconhecido responde 404 com a lista dos nomes do perfil; uma porta
+  fechada responde 502 com uma página que diz isso.
+- O proxy só responde a nomes `*.localhost` (proteção contra DNS rebinding),
+  recusa URLs absolutas e `CONNECT`, limita os cabeçalhos a 32 KiB e nunca
+  encaminha para o bridge nem para a API de controle de um Companion.
+
+**Porta 80 ou porta alternativa.** O proxy tenta a porta 80, em que os endereços
+dispensam a porta. Num endereço de loopback, a porta 80 exige privilégios de
+administrador no Linux e no macOS (o macOS só libera portas baixas para bind em
+todas as interfaces, que o agentport nunca usa). Por isso, na prática, o proxy
+usa a porta alternativa, 47080 por padrão, e os endereços terminam em `:47080`.
+Uma porta que outro programa já atende em loopback é pulada. A porta alternativa
+se muda no diálogo **Endereços nomeados** do painel (botão do globo); ela fica em
+`agentport/proxy.json`, no diretório de configuração, e vale para todos os
+servidores da máquina. **Usar endereços nomeados** liga ou desliga o recurso por
+perfil.
+
+**Navegadores e resolução de nomes.** Chrome, Edge e Firefox resolvem qualquer
+`*.localhost` para o loopback sozinhos. No macOS 26 o resolvedor do sistema
+também resolve: `curl`, `getaddrinfo` e o carregamento de URLs da Apple (o mesmo
+do Safari) chegam a `site.m2.localhost`. Para um programa que não resolva esses
+nomes, `agentport hosts` imprime linhas como estas, que você pode adicionar ao
+`/etc/hosts` por conta própria (exige `sudo`). O agentport nunca edita esse
+arquivo:
+
+```text
+127.0.0.1	site.m2.localhost
+::1	site.m2.localhost
+```
