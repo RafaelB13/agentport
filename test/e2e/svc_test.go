@@ -56,13 +56,18 @@ func sshShim(t *testing.T, f *fixture) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
-// oldServerBinary compila o agentport do ponto em que este ramo saiu do main,
-// que ainda não tem `svc`.
+// svcIntroducedCommit é o commit que introduziu `agentport svc`. A base do
+// "servidor antigo" é o pai dele, fixo de propósito: usar merge-base com main
+// deixaria de ser antigo assim que a feature do svc entrasse na main.
+const svcIntroducedCommit = "c3d2b81"
+
+// oldServerBinary compila o agentport a partir do commit anterior a `svc`,
+// para testar o caso de um servidor sem o comando.
 func oldServerBinary(t *testing.T) string {
 	t.Helper()
-	base, err := exec.Command("git", "-C", filepath.Join("..", ".."), "merge-base", "HEAD", "main").Output()
+	base, err := exec.Command("git", "-C", filepath.Join("..", ".."), "rev-parse", "--verify", svcIntroducedCommit+"^").Output()
 	if err != nil {
-		t.Skipf("sem o main para compilar um agentport antigo: %v", err)
+		t.Skipf("sem o commit %s^ para compilar um agentport antigo: %v", svcIntroducedCommit, err)
 	}
 	src := t.TempDir()
 	archive := exec.Command("sh", "-c", "git -C ../.. archive "+strings.TrimSpace(string(base))+" | tar -x -C "+src)
