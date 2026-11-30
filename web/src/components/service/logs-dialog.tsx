@@ -50,9 +50,14 @@ export function LogsDialog(props: LogsDialogProps) {
   return (
     <Dialog open={service !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        className="flex h-[min(46rem,calc(100dvh-2rem))] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:rounded-xl"
+        className="flex h-[min(46rem,calc(100dvh-2rem))] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-0 overflow-hidden p-0 focus:outline-none sm:rounded-xl"
         // The panel's keys (tabs, search) wait while the dialog is open.
         onKeyDown={(event) => event.stopPropagation()}
+        // Focus the dialog itself, so no toggle looks pressed when it opens.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          ;(event.currentTarget as HTMLElement | null)?.focus()
+        }}
       >
         {service && <LogsBody key={service.port + ':' + (service.containerId || service.pid || '')} {...props} service={service} />}
       </DialogContent>

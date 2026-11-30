@@ -76,7 +76,7 @@ export function LogView({ lines, wrap, label }: { lines: string[]; wrap: boolean
       aria-live="off"
       tabIndex={0}
       onScroll={onScroll}
-      className="min-h-0 flex-1 overflow-auto bg-muted/40 py-2 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+      className="min-h-0 flex-1 overflow-auto bg-muted/40 py-2 font-mono text-xs font-normal text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
     >
       {body}
     </div>

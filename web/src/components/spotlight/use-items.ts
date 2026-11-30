@@ -234,8 +234,8 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
           },
         },
       ]
-      actions.push(...serviceActions(p.port))
       if (p.cmdline) actions.push({ id: 'copy', label: t('Copy command line'), icon: Copy, run: () => copyText(t, p.cmdline || '') })
+      actions.push(...serviceActions(p.port))
       actions.push({ id: 'tab', label: t('Show ports detected on the server'), icon: Radar, run: () => onTab('det') })
       items.push({
         id: 'det:' + p.port,
