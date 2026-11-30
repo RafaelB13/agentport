@@ -256,5 +256,34 @@ port is busy, another free one is used and the output says which.
 			details: i18n.T(`Closes forwarded ports from this machine, whatever their owners are. Agents only
 release their own use of a port (ports_unforward); this command is the user's way to close one.`),
 		},
+		{
+			name: "svc", group: groupAdvanced, run: runSvc,
+			summary: i18n.T("Show the logs of the service behind a port, or restart it (run on the server)"),
+			usage: []string{
+				"agentport svc logs (--port N | --container ID) [--tail N] [--follow [--since UNIX]] [--json]",
+				"agentport svc restart --port N (--container ID | --pid N) [--json]",
+				"agentport svc resolve --port N [--json]",
+			},
+			details: i18n.T(`Works on the machine it runs on. The panel runs it on the server over SSH for
+"Logs" and "Restart"; you can also run it there yourself.
+
+  logs      the last lines of the service: docker logs (or podman) for a container,
+            journalctl -u for a systemd service (--user for a user unit). A plain
+            process has no logs here: open a terminal instead.
+  restart   docker restart for a container, systemctl --user restart for a user
+            unit. A system unit is not restarted: the command to run with sudo
+            is printed. The port is resolved again first, and nothing is done
+            when it is no longer held by the container (--container) or process
+            (--pid) given.
+  resolve   says what serves the port.
+
+  --tail N      lines to show, 200 by default and 5000 at most
+  --follow      keep printing new lines; it stops when stdin, if it is a pipe, ends
+  --since UNIX  with --follow, start at this unix time instead of the last lines
+  --json        print the answer as JSON
+
+Exit status: 1 when a command failed, 2 for a wrong command line, 3 when the
+service of the port has no logs or restart from here.`),
+		},
 	}
 }
