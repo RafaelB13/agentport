@@ -1,0 +1,5 @@
+12:pids:/system.slice/redis-server.service
+11:memory:/system.slice/redis-server.service
+10:cpu,cpuacct:/system.slice/redis-server.service
+4:devices:/system.slice/redis-server.service
+1:name=systemd:/system.slice/redis-server.service
