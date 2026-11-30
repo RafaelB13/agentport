@@ -6,14 +6,16 @@ import { useI18n } from '@/lib/i18n'
 import { usePanel } from '@/lib/panel'
 import { serviceFacts } from '@/lib/service'
 import type { DetectedPort, Forward, LocalHealth } from '@/lib/types'
+import { ServiceActions } from '@/components/service/service-actions'
 import { DetailList } from './common'
 
 // ProcessDetails lists what the server knows about the process on a port:
 // the raw process and command line, then the container and project facts
-// the server found.
-export function ProcessDetails({ info }: { info: DetectedPort }) {
+// the server found, and (unless actions is false) the logs and restart buttons.
+export function ProcessDetails({ info, actions = true }: { info: DetectedPort; actions?: boolean }) {
   const { t } = useI18n()
   return (
+    <div className="space-y-3">
     <DetailList
       items={[
         [t('Process'), info.process || '-'],
@@ -25,6 +27,8 @@ export function ProcessDetails({ info }: { info: DetectedPort }) {
         ...serviceFacts(t, info).map(([label, value]): [string, string] => [label, value]),
       ]}
     />
+    {actions && <ServiceActions port={info.port} />}
+    </div>
   )
 }
 
@@ -47,11 +51,12 @@ export function ForwardDetails({ forward: f }: { forward: Forward }) {
         ]}
       />
       {info ? (
-        <ProcessDetails info={info} />
+        <ProcessDetails info={info} actions={false} />
       ) : (
         <p className="text-xs text-muted-foreground">{t('Process details appear once the port is detected on the server.')}</p>
       )}
       <HealthLine port={f.local_port} />
+      <ServiceActions port={f.remote_port} />
     </div>
   )
 }

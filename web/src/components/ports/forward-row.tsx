@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, EllipsisVertical, ExternalLink, Pencil, Pin, X } from 'lucide-react'
+import { ChevronDown, EllipsisVertical, ExternalLink, Pencil, Pin, ScrollText, X } from 'lucide-react'
 import { Tip } from '@/components/tip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { useI18n } from '@/lib/i18n'
 import { usePanel } from '@/lib/panel'
 import { serviceName } from '@/lib/service'
+import { useService } from '@/lib/service-context'
 import type { Forward } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { PortRoute } from './common'
@@ -163,6 +164,7 @@ export function ForwardRow(props: ForwardRowProps) {
 function RowActions({ forward: f, expanded, href, onToggleDetails, onEdit, onClose }: ForwardRowProps & { href: string }) {
   const { t } = useI18n()
   const panel = usePanel()
+  const service = useService()
   const pinLabel = f.pinned ? t('Unpin') : t('Pin')
   return (
     <div className="flex items-center gap-0.5">
@@ -235,6 +237,10 @@ function RowActions({ forward: f, expanded, href, onToggleDetails, onEdit, onClo
             <DropdownMenuItem onSelect={onToggleDetails}>
               <ChevronDown />
               {t('Details')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => service.openLogs(f.remote_port)}>
+              <ScrollText />
+              {t('Logs')}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onSelect={onClose}>

@@ -25,7 +25,9 @@ import {
   Radar,
   RefreshCw,
   RotateCcw,
+  RotateCw,
   ScanSearch,
+  ScrollText,
   Server,
   ShieldCheck,
   SlidersHorizontal,
@@ -49,6 +51,8 @@ import { ISSUES_URL, PROJECT_LABEL, PROJECT_URL } from '@/lib/links'
 import { usePanel } from '@/lib/panel'
 import { usePolicy } from '@/lib/policy'
 import { isContainer, serviceName, serviceSearchFields } from '@/lib/service'
+import { canRestart } from '@/lib/service-api'
+import { restartLabel, useService } from '@/lib/service-context'
 import type { SpotAction, SpotItem, Tab, Tone } from '@/lib/spotlight'
 import { themeLabel, useTheme, type ThemeChoice } from '@/lib/theme'
 import type { Forward, PendingRequest } from '@/lib/types'
@@ -95,10 +99,21 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
   const dialogs = useDialogs()
   const theme = useTheme()
   const { policy, setPolicy } = usePolicy()
+  const service = useService()
   const { onTab, openTerminal, startRename, setQuery, close, stop } = handlers
 
   return useMemo(() => {
     const items: SpotItem[] = []
+    // serviceActions are the logs of a port and, when the panel knows what
+    // serves it, its restart.
+    const serviceActions = (port: number): SpotAction[] => {
+      const actions: SpotAction[] = [{ id: 'logs', label: t('Logs'), icon: ScrollText, away: true, run: () => service.openLogs(port) }]
+      const target = service.targetOf(port)
+      if (target && canRestart(target)) {
+        actions.push({ id: 'restart', label: restartLabel(t, target), icon: RotateCw, away: true, run: () => service.openRestart(port) })
+      }
+      return actions
+    }
     const server = panel.status ? panel.status.destination || panel.status.profile : t('this server')
 
     // Open ports: Enter opens the address in a new tab.
@@ -120,6 +135,7 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
           away: true,
           run: () => dialogs.editPort({ mode: 'edit', remote: port, local: f.local_port, label: f.label || '', path: f.path || '' }),
         },
+        ...serviceActions(port),
         {
           id: 'close',
           label: t('Close'),
@@ -218,6 +234,7 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
           },
         },
       ]
+      actions.push(...serviceActions(p.port))
       if (p.cmdline) actions.push({ id: 'copy', label: t('Copy command line'), icon: Copy, run: () => copyText(t, p.cmdline || '') })
       actions.push({ id: 'tab', label: t('Show ports detected on the server'), icon: Radar, run: () => onTab('det') })
       items.push({
@@ -499,5 +516,5 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
       })
 
     return items
-  }, [t, lang, setLang, panel, dialogs, theme, policy, setPolicy, onTab, openTerminal, startRename, setQuery, close, stop])
+  }, [t, lang, setLang, panel, dialogs, service, theme, policy, setPolicy, onTab, openTerminal, startRename, setQuery, close, stop])
 }
