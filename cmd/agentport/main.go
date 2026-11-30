@@ -40,6 +40,7 @@ import (
 	"github.com/rafaelb13/agentport/internal/remote"
 	"github.com/rafaelb13/agentport/internal/selfupgrade"
 	"github.com/rafaelb13/agentport/internal/setup"
+	"github.com/rafaelb13/agentport/internal/standalone"
 	"github.com/rafaelb13/agentport/internal/upgrader"
 )
 
@@ -57,6 +58,14 @@ func main() {
 	i18n.Init()
 	arguments := os.Args[1:]
 	table := commandTable()
+	// ssh runs agentport as SSH_ASKPASS during a setup started from the connect
+	// screen, with the prompt as the only argument. A prompt is never a command
+	// name, so a command run with the variable inherited still runs as itself.
+	if os.Getenv(standalone.AskpassTokenEnv) != "" && len(arguments) == 1 {
+		if _, isCommand := findCommand(table, arguments[0]); !isCommand {
+			os.Exit(runAskpass(arguments))
+		}
+	}
 	if len(arguments) == 0 {
 		printHelp(os.Stdout, table)
 		return
@@ -193,24 +202,33 @@ func runSetup(arguments []string) error {
 	if err != nil {
 		return err
 	}
+	return newSetupRunner(os.Stdout, os.Stderr).Run(options)
+}
+
+// newSetupRunner wires `agentport setup` to the real SSH, profile and process
+// steps. stdout receives the progress lines and stderr the install notices; the
+// connect screen gives both its job's stream.
+func newSetupRunner(stdout, stderr io.Writer) setup.Runner {
 	return setup.Runner{
-		Stdout:         os.Stdout,
+		Stdout:         stdout,
 		LoadProfile:    companion.LoadProfile,
 		EnsureIdentity: remote.EnsureSetupSSHIdentity,
 		ReleaseTag:     setup.ReleaseTag,
 		Install: func(destination, identityFile, tag string) error {
-			_, err := remote.InstallVerified(context.Background(), destination, identityFile, tag, os.Stderr)
+			_, err := remote.InstallVerified(context.Background(), destination, identityFile, tag, stderr)
 			return err
 		},
 		CompanionRunning: func(name string) bool {
 			state, err := companion.LoadRuntime(name)
 			return err == nil && companion.RuntimeHealthy(state)
 		},
-		StopCompanion:  stopCompanion,
-		ChoosePort:     chooseRemotePort,
-		Pair:           pairProfileWithIdentity,
+		StopCompanion: stopCompanion,
+		ChoosePort:    chooseRemotePort,
+		Pair: func(name, destination string, remotePort int, agent string, skipAgent bool, identityFile string) (companion.Profile, error) {
+			return pairProfileTo(stdout, name, destination, remotePort, agent, skipAgent, identityFile)
+		},
 		StartCompanion: func(name string) error { return startCompanion(name, false) },
-	}.Run(options)
+	}
 }
 
 func runConnect(arguments []string) error {
@@ -271,6 +289,11 @@ func pairProfile(name, destination string, remotePort int, agent string, skipAge
 }
 
 func pairProfileWithIdentity(name, destination string, remotePort int, agent string, skipAgent bool, identityFile string) (companion.Profile, error) {
+	return pairProfileTo(os.Stdout, name, destination, remotePort, agent, skipAgent, identityFile)
+}
+
+// pairProfileTo pairs a profile and prints its progress to stdout.
+func pairProfileTo(stdout io.Writer, name, destination string, remotePort int, agent string, skipAgent bool, identityFile string) (companion.Profile, error) {
 	token, err := randomToken(32)
 	if err != nil {
 		return companion.Profile{}, err
@@ -291,7 +314,7 @@ func pairProfileWithIdentity(name, destination string, remotePort int, agent str
 		if err != nil {
 			return companion.Profile{}, err
 		}
-		fmt.Println(i18n.T("Configured %s on %s.", agents.Display(adapters), profile.Destination))
+		fmt.Fprintln(stdout, i18n.T("Configured %s on %s.", agents.Display(adapters), profile.Destination))
 	}
 	if err := companion.SaveProfile(profile); err != nil {
 		return companion.Profile{}, err
@@ -802,7 +825,8 @@ func runCompanionService(name string, announce bool) error {
 			default:
 			}
 		},
-		Ports: portManager.Handler,
+		Ports:         portManager.Handler,
+		ConnectScreen: ensureConnectScreen,
 		SetSettings: func(settings companion.PanelSettings) error {
 			if err := companion.SavePanelSettings(profile.Name, settings); err != nil {
 				return err

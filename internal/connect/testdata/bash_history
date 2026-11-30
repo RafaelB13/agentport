@@ -1,0 +1,8 @@
+#1690000000
+ssh deploy@203.0.113.7
+ls -la
+#1690000100
+ssh -p 22 deploy@203.0.113.7 'uname -a'
+sudo ssh root@10.0.0.1
+ssh 'quoted@host.example'
+ssh -F ~/.ssh/other x@y.example

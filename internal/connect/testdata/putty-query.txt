@@ -1,0 +1,10 @@
+
+HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\lab%20box
+    HostName    REG_SZ    10.0.0.40
+    UserName    REG_SZ    lab
+    PortNumber    REG_DWORD    0x2222
+    Protocol    REG_SZ    ssh
+
+HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\telnet-box
+    HostName    REG_SZ    10.0.0.41
+    Protocol    REG_SZ    telnet

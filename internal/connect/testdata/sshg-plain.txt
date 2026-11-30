@@ -1,0 +1,8 @@
+host gpu
+user ml
+hostname gpu-01.lab.example
+port 22
+identityfile ~/.ssh/id_rsa
+identityfile ~/.ssh/id_ecdsa
+identityfile ~/.ssh/id_ed25519
+proxycommand none

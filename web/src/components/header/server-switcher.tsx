@@ -121,7 +121,7 @@ export function ServerSwitcher() {
           {t('Connect to a server')}
         </DropdownMenuItem>
         <p className="px-2 pb-1.5 pt-1 text-xs leading-snug text-muted-foreground">
-          {t('To connect another server, run agentport setup in a terminal.')}
+          {t('Find the servers this computer knows, test them and set one up.')}
         </p>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -508,7 +508,7 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
         { away: true, danger: true },
       )
     }
-    command('connect', t('Connect to a server'), Plug, 'emerald', t('To connect another server, run agentport setup in a terminal.'), () => dialogs.openConnect(), {
+    command('connect', t('Connect to a server'), Plug, 'emerald', t('Find the servers this computer knows, test them and set one up.'), () => dialogs.openConnect(), {
       away: true,
       fields: ['server setup'],
     })

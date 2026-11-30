@@ -136,6 +136,22 @@ func remoteSSHCommandContext(ctx context.Context, destination, identityFile, rem
 // dedicated agentport key and installs its public half through one interactive
 // password login before the rest of setup runs.
 func EnsureSetupSSHIdentity(destination, profileName, existingIdentityFile string) (string, error) {
+	return IdentitySetup{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}.Ensure(destination, profileName, existingIdentityFile)
+}
+
+// IdentitySetup is where the one password login of EnsureSetupSSHIdentity
+// talks to: the terminal for `agentport setup`. Env, when set, is added to the
+// environment of that login only; the panel uses it to answer ssh's password
+// prompt through SSH_ASKPASS.
+type IdentitySetup struct {
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+	Env    []string
+}
+
+// Ensure is EnsureSetupSSHIdentity with the login's input and output chosen.
+func (s IdentitySetup) Ensure(destination, profileName, existingIdentityFile string) (string, error) {
 	output, err := sshKeyCheckCommand(destination, existingIdentityFile).CombinedOutput()
 	if err == nil {
 		return existingIdentityFile, nil
@@ -147,9 +163,14 @@ func EnsureSetupSSHIdentity(destination, profileName, existingIdentityFile strin
 	if err != nil {
 		return "", err
 	}
-	fmt.Println(i18n.T("Configuring a dedicated agentport SSH key for %s (your password may be requested once)...", destination))
+	if s.Stdout != nil {
+		fmt.Fprintln(s.Stdout, i18n.T("Configuring a dedicated agentport SSH key for %s (your password may be requested once)...", destination))
+	}
 	bootstrap := bootstrapSSHKeyCommand(destination, publicKey)
-	bootstrap.Stdin, bootstrap.Stdout, bootstrap.Stderr = os.Stdin, os.Stdout, os.Stderr
+	bootstrap.Stdin, bootstrap.Stdout, bootstrap.Stderr = s.Stdin, s.Stdout, s.Stderr
+	if len(s.Env) > 0 {
+		bootstrap.Env = append(os.Environ(), s.Env...)
+	}
 	if err := bootstrap.Run(); err != nil {
 		return "", fmt.Errorf("install agentport SSH key on %s: %w", destination, err)
 	}

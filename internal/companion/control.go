@@ -60,6 +60,10 @@ type ControlOptions struct {
 	// machine-wide fallback port. Nil Named answers named addresses as off.
 	Named        func() NamedStatus
 	SetProxyPort func(port int) error
+	// ConnectScreen starts the standalone connect screen (`agentport open`) when
+	// it is not running and returns its URL, so "Connect to a server" in this
+	// panel opens the same screen. Nil answers 404.
+	ConnectScreen func() (string, error)
 }
 
 // StartControl starts the loopback control server. An optional ports handler
@@ -154,30 +158,10 @@ func (c *ControlServer) PanelClients() int { return int(c.panelClients.Load()) }
 func (c *ControlServer) viewHandler(prefix string, options ControlOptions) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == prefix || r.URL.Path == prefix+"/" {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Header().Set("Cache-Control", "no-store")
-			w.Header().Set("Vary", "Accept-Language")
-			w.Header().Set("Content-Security-Policy", panelCSP)
-			w.Header().Set("Referrer-Policy", "no-referrer")
-			w.Header().Set("X-Content-Type-Options", "nosniff")
-			page, err := dashboardFiles.ReadFile("ui/index.html")
-			if err != nil {
-				http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
-				return
-			}
-			_, _ = w.Write([]byte(renderDashboard(string(page), prefix, dashboardLanguage(r))))
+			ServePanelPage(w, r, prefix)
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, prefix+"/assets/") && r.Method == http.MethodGet {
-			name := strings.TrimPrefix(r.URL.Path, prefix+"/")
-			asset, err := dashboardFiles.ReadFile("ui/" + name)
-			if err != nil {
-				http.NotFound(w, r)
-				return
-			}
-			w.Header().Set("Content-Type", assetContentType(name))
-			w.Header().Set("X-Content-Type-Options", "nosniff")
-			_, _ = w.Write(asset)
+		if ServePanelAsset(w, r, prefix) {
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, prefix+"/api/ports/") {
@@ -235,6 +219,10 @@ func (c *ControlServer) viewHandler(prefix string, options ControlOptions) http.
 		}
 		if r.URL.Path == prefix+"/api/named" {
 			c.namedAPI(w, r, options)
+			return
+		}
+		if r.URL.Path == prefix+"/api/connect-screen" && r.Method == http.MethodPost {
+			c.connectScreenAPI(w, r, options)
 			return
 		}
 		if r.URL.Path == prefix+"/api/terminal" {

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,7 +13,7 @@ import {
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { portsApi } from '@/lib/api'
+import { api, errorText, portsApi } from '@/lib/api'
 import { DialogsContext, type ConfirmOptions, type EditOptions, type InfoTab } from '@/lib/dialogs'
 import type { PresetEditOptions } from '@/lib/presets'
 import { useI18n } from '@/lib/i18n'
@@ -21,7 +22,7 @@ import { readStored, writeStored } from '@/lib/storage'
 import type { ProfileEntry } from '@/lib/types'
 import { EditPortDialog } from './edit-port-dialog'
 import { PresetDialog } from '@/components/presets/preset-dialog'
-import { ConnectDialog, InfoDialog, ShortcutsDialog } from './info-dialogs'
+import { InfoDialog, ShortcutsDialog } from './info-dialogs'
 import { NamedDialog } from './named-dialog'
 
 const SWITCH_KEY = 'agentport.switch'
@@ -32,7 +33,6 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
   const [edit, setEdit] = useState<EditOptions | null>(null)
   const [preset, setPreset] = useState<PresetEditOptions | null>(null)
   const [switching, setSwitching] = useState<ProfileEntry | null>(null)
-  const [connect, setConnect] = useState(false)
   const [info, setInfo] = useState<InfoTab | null>(null)
   const [lastInfo, setLastInfo] = useState<InfoTab>('about')
   const [shortcuts, setShortcuts] = useState(false)
@@ -60,6 +60,16 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
     [openCount],
   )
 
+  // openConnect opens the connect screen of `agentport open`, the one place to
+  // find, test and set up a server. The Companion starts it when needed.
+  const openConnect = useCallback(() => {
+    api<{ url: string }>('POST', '/api/connect-screen', {})
+      .then(({ url }) => {
+        if (/^http:\/\/127\.0\.0\.1:\d+\//.test(url)) window.location.assign(url)
+      })
+      .catch((error) => toast.error(errorText(error)))
+  }, [])
+
   const openInfo = useCallback(
     (tab?: InfoTab) => {
       const next = tab ?? lastInfo
@@ -75,13 +85,13 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
       editPort: setEdit,
       editPreset: setPreset,
       switchTo,
-      openConnect: () => setConnect(true),
+      openConnect,
       openInfo,
       openShortcuts: () => setShortcuts(true),
       openNamed: () => setNamed(true),
-      anyOpen: Boolean(confirmState || edit || preset || switching || connect || info || shortcuts || named),
+      anyOpen: Boolean(confirmState || edit || preset || switching || info || shortcuts || named),
     }),
-    [switchTo, openInfo, confirmState, edit, preset, switching, connect, info, shortcuts, named],
+    [switchTo, openConnect, openInfo, confirmState, edit, preset, switching, info, shortcuts, named],
   )
 
   return (
@@ -91,7 +101,6 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
       <EditPortDialog options={edit} onClose={() => setEdit(null)} />
       <PresetDialog options={preset} onClose={() => setPreset(null)} />
       <SwitchDialog profile={switching} openCount={openCount} onClose={() => setSwitching(null)} />
-      <ConnectDialog open={connect} onClose={() => setConnect(false)} />
       <InfoDialog
         tab={info}
         onTab={(tab) => {
