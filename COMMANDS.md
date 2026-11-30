@@ -194,6 +194,15 @@ A página atualiza a cada dois segundos e mostra:
 
 Ela é uma visão operacional: não transfere arquivos ao servidor.
 
+**Logs e reinício.** Nos detalhes de uma porta, no menu da linha e na busca, o
+painel oferece **Logs** (as últimas 200 linhas, com **Acompanhar** para
+transmitir as novas, copiar, baixar em .txt e quebrar linhas) e, quando cabe,
+**Reiniciar container** ou **Reiniciar serviço**. Os dois rodam
+[`agentport svc`](#svc) no servidor pela conexão SSH do túnel (o ControlMaster),
+e a API do painel só aceita o número da porta, um pid e o id hexadecimal de um
+container. Se o agentport do servidor não tiver `svc`, o painel pede
+`agentport upgrade`.
+
 ### `doctor`
 
 ```text
@@ -335,6 +344,47 @@ manualmente.
 
 `agentport bridge stop` para um bridge que ainda esteja rodando. Ele se recusa
 enquanto algum Companion o usar; `--force` para mesmo assim.
+
+### `svc`
+
+```text
+agentport svc logs (--port N | --container ID) [--tail N] [--follow [--since UNIX]] [--json]
+agentport svc restart --port N (--container ID | --pid N) [--json]
+agentport svc resolve --port N [--json]
+```
+
+Roda na máquina em que é executado: o painel o chama no servidor por SSH para
+**Logs** e **Reiniciar**, e você também pode rodá-lo lá. A porta é resolvida
+com a mesma varredura de `agentport ports`:
+
+- container do Docker ou do Podman: `docker logs --tail N --timestamps <id>`
+  (ou `podman`) e `docker restart <id>`;
+- processo dentro de um serviço do systemd (lido de `/proc/<pid>/cgroup`, cgroup
+  v1 e v2): `journalctl -u <unit> -n N --no-pager -o short-iso`, com `--user`
+  para uma unit do seu usuário. Só units de usuário são reiniciadas
+  (`systemctl --user restart`); para uma unit do sistema o comando imprime o
+  `sudo systemctl restart <unit>` para você rodar;
+- qualquer outro processo: sem logs e sem reinício. Arquivos de log nunca são
+  adivinhados.
+
+`--tail` vale 200 por padrão e no máximo 5000. `--follow` continua imprimindo
+linhas novas (`docker logs --follow`, `journalctl --follow`) e, quando o `stdin`
+é um pipe, como numa sessão SSH sem terminal, termina e mata o comando de log
+quando o `stdin` acaba: é assim que fechar o painel encerra o comando no
+servidor. `--since` (um horário unix, em segundos) começa a partir dele em vez
+das últimas linhas.
+
+`restart` exige `--port` e quem deve estar na porta (`--container ID` ou
+`--pid N`): a porta é resolvida de novo e nada é feito se ela mudou de dono.
+Os comandos são executados sem shell; ids de container precisam ser
+hexadecimais (12 a 64 dígitos) e nomes de unit, nomes simples do systemd.
+
+Com `--json`, a resposta é sempre um objeto JSON (`"v": 1`, `ok`, `reason`,
+`lines`, `target`...), inclusive para uma linha de comando errada. Status de
+saída: 1 quando um comando falhou, 2 para uma linha de comando errada, 3 quando
+o serviço da porta não tem logs nem reinício por aqui. Um agentport anterior a
+este comando responde `unknown command "svc"` com status 2, e é assim que o
+Companion sabe que precisa de `agentport upgrade`.
 
 ## Após reinicializações
 

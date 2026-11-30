@@ -542,6 +542,21 @@ outra porta livre ou parar o programa (veja
 [Portas ocupadas no host](#portas-ocupadas-no-host)). As teclas A e R aprovam e
 recusam o pedido mais antigo.
 
+**Logs e reinício.** **Logs**, nos detalhes de uma porta, no menu da linha e
+na busca, mostra as últimas 200 linhas do serviço por trás da porta:
+`docker logs` (ou Podman) para um container, `journalctl -u` para um serviço do
+systemd (`--user` para uma unit do seu usuário). **Acompanhar** transmite as
+linhas novas até você desligá-lo ou fechar a janela, o que também encerra o
+comando no servidor; **Copiar**, **Baixar** (.txt) e **Quebrar** valem para o
+que está na tela. Um processo comum não tem logs aqui, e arquivos de log nunca
+são adivinhados: abra o [terminal](#terminal). **Reiniciar container** e
+**Reiniciar serviço** (só units de usuário) pedem confirmação, com o nome do
+container e a imagem, ou a unit; para uma unit do sistema, o painel mostra o
+comando `sudo systemctl restart` para você rodar. Antes de agir, o servidor
+confere que a porta ainda pertence ao mesmo container ou processo. Os dois rodam
+`agentport svc` no servidor pela conexão SSH do túnel; se o agentport do
+servidor for antigo demais, o painel pede para rodar `agentport upgrade`.
+
 **Barra superior e barra de status.** A barra superior tem o servidor atual e
 a troca entre os servidores deste computador (trocar com portas abertas pergunta
 se você quer fechá-las ou mantê-las, com a opção de lembrar a escolha), a busca,
@@ -580,6 +595,7 @@ O agente enxerga estas ferramentas pelo servidor MCP no servidor.
 | `ports_forward` | `reason`, `group?`, `ports[]` de `{remote_port, label?, path?}` | Pede a sua aprovação como um pedido em lote. Para cada porta retorna o estado (`active`, `pending_approval`, `denied`, `skipped`), a porta local realmente usada e a URL com o `path`. Espera até 2 minutos; se você não respondeu, retorna `pending_approval`, e o agente pode consultar `forwards_list` depois. |
 | `ports_unforward` | `ports[]` ou `all` | Fecha os forwards desta sessão. Nunca fecha uma porta de outra sessão. |
 | `forwards_list` | nenhuma | Os forwards ativos com a origem (agente, automático ou manual), o tempo ativo e os bytes. Os forwards de outras sessões aparecem marcados como tais e não podem ser fechados por esta sessão. |
+| `service_logs` | `port`, `tail?` | As últimas linhas do serviço de uma porta, 100 por padrão e no máximo 500: `docker logs` para um container, `journalctl` para um serviço do systemd. Só lê; nenhuma ferramenta reinicia um serviço. |
 
 O agente nunca escolhe a sua porta local, e nenhuma ferramenta permite que ele
 pare um processo na sua máquina. Parar um processo é decisão sua, tomada no

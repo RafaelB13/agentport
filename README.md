@@ -531,6 +531,21 @@ card with checkboxes. If the local port is busy, the card offers another free
 port or stopping the program (see [Busy ports on the host](#busy-ports-on-the-host)).
 The keys A and R approve and deny the oldest request.
 
+**Logs and restart.** **Logs**, in the details of a port, its row menu and the
+search, shows the last 200 lines of the service behind the port: `docker logs`
+(or Podman) for a container, `journalctl -u` for a systemd service (`--user` for
+a unit of your user). **Follow** streams new lines until you turn it off or
+close the dialog, which also stops the command on the server; **Copy**,
+**Download** (.txt) and **Wrap** work on what is shown. A plain process has no
+logs here, and log files are never guessed: open the [terminal](#terminal)
+instead. **Restart container** and **Restart service** (user units only) ask
+first, naming the container and its image, or the unit; for a system unit the
+panel shows the `sudo systemctl restart` command to run yourself. Before acting,
+the server checks that the port still belongs to the same container or process.
+Both run `agentport svc` on the server over the tunnel's SSH connection; when
+the server's agentport is too old for it, the panel says to run
+`agentport upgrade`.
+
 **Top bar and status bar.** The top bar has the current server and a switcher
 for the servers on this computer (switching with open ports asks whether to
 close them or keep them, with an option to remember the choice), the search,
@@ -569,6 +584,7 @@ The agent sees these tools through the MCP server on the server.
 | `ports_forward` | `reason`, `group?`, `ports[]` of `{remote_port, label?, path?}` | Asks for your approval as one batch request. For each port it returns the state (`active`, `pending_approval`, `denied`, `skipped`), the local port actually used, and the URL with `path`. It waits up to 2 minutes; if you have not answered, it returns `pending_approval`, and the agent can check `forwards_list` later. |
 | `ports_unforward` | `ports[]` or `all` | Closes the forwards of this session. It never closes a port that belongs to another session. |
 | `forwards_list` | none | Active forwards with their origin (agent, automatic or manual), the time active, and bytes. Forwards of other sessions are marked as such and cannot be closed from this session. |
+| `service_logs` | `port`, `tail?` | The last lines of the service on a port, 100 by default and 500 at most: `docker logs` for a container, `journalctl` for a systemd service. It only reads; no tool restarts a service. |
 
 The agent never chooses your local port, and no tool lets it stop a process on
 your machine. Stopping a process is your decision, taken in the panel.
