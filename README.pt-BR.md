@@ -482,6 +482,32 @@ imprime a URL dela (`5173:3000` escolhe a porta local, `--open` abre no
 navegador), `forwards` lista as portas encaminhadas, `unforward` fecha uma (ou
 todas, com `--all`) e `companion open` abre o painel.
 
+### Presets de portas
+
+Um preset guarda um grupo de portas com um nome, por exemplo `shop` = 3002 + 5432
++ 6379, para abri-las ou fechá-las juntas com um clique. Os presets ficam por
+perfil, nesta máquina.
+
+No painel, **Salvar como preset** no cabeçalho de um grupo da aba **Abertas** (ou
+com linhas selecionadas) salva essas portas. Os presets aparecem como chips acima
+das portas abertas: o chip abre o preset, ou o fecha quando todas as portas dele
+estão abertas, e o menu dele edita (renomear, adicionar ou remover portas) ou
+apaga. Na busca (⌘K), o grupo **Presets** faz o mesmo: Enter abre ou fecha, ⌘Enter
+edita.
+
+```bash
+agentport preset save shop 3002 5432:15432 6379 --profile m2
+agentport preset open shop --profile m2
+agentport preset close shop --profile m2
+agentport preset list --profile m2
+```
+
+Abrir um preset pula as portas que já estão abertas e, se uma porta local estiver
+ocupada, usa outra livre e diz qual, como o `forward`. Os encaminhamentos abertos
+recebem o nome do preset como grupo, e fechar o preset fecha só esse grupo.
+`save --from-group NOME` salva as portas abertas em um grupo, e `delete` apaga um
+preset (as portas abertas dele continuam abertas).
+
 O que você não tem sem agente: ninguém pede portas por você, então não há
 pedidos para aprovar. As ferramentas MCP, os cartões de **Pedidos do agente** e
 os comandos `agentport requests`, `approve` e `deny` valem só para pedidos que

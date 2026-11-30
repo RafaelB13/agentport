@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { readStored, writeStored } from './storage'
-import type { ActivityEntry, ClosedForward, DetectedPort, Forward, PendingRequest, ProfileEntry } from './types'
+import type { ActivityEntry, ClosedForward, DetectedPort, Forward, PendingRequest, Preset, PresetState, ProfileEntry } from './types'
 
 // The search (the Spotlight-style palette): what opens it, what it lists and
 // how it ranks what it lists.
@@ -24,7 +24,18 @@ export function useSpotlight(): Spotlight {
 
 export type Tab = 'open' | 'det' | 'closed' | 'log' | 'term'
 
-export type GroupId = 'top' | 'recent' | 'requests' | 'open' | 'det' | 'closed' | 'servers' | 'commands' | 'activity' | 'suggest'
+export type GroupId =
+  | 'top'
+  | 'recent'
+  | 'requests'
+  | 'open'
+  | 'presets'
+  | 'det'
+  | 'closed'
+  | 'servers'
+  | 'commands'
+  | 'activity'
+  | 'suggest'
 
 export type Tone = 'brand' | 'sky' | 'emerald' | 'amber' | 'red' | 'zinc'
 
@@ -49,6 +60,7 @@ export type SpotData =
   | { kind: 'closed'; closed: ClosedForward }
   | { kind: 'request'; request: PendingRequest }
   | { kind: 'server'; profile: ProfileEntry }
+  | { kind: 'preset'; preset: Preset; open: number[]; state: PresetState }
   | { kind: 'command'; description: string; keys?: string[] }
   | { kind: 'activity'; entry: ActivityEntry }
   | { kind: 'new'; port: number; valid: boolean }

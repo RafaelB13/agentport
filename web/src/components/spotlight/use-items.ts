@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Globe,
   History,
+  Layers,
   Info,
   Keyboard,
   Languages,
@@ -30,6 +31,7 @@ import {
   Server,
   ShieldCheck,
   SlidersHorizontal,
+  Square,
   SquareTerminal,
   Sun,
   Moon,
@@ -50,6 +52,8 @@ import { ISSUES_URL, PROJECT_LABEL, PROJECT_URL } from '@/lib/links'
 import { namedExample, openUrl, rawUrl } from '@/lib/named'
 import { usePanel } from '@/lib/panel'
 import { usePolicy } from '@/lib/policy'
+import { usePresets } from '@/lib/presets'
+import { useConfirmDeletePreset } from '@/components/presets/use-confirm-delete'
 import { isContainer, serviceName, serviceSearchFields } from '@/lib/service'
 import type { SpotAction, SpotItem, Tab, Tone } from '@/lib/spotlight'
 import { themeLabel, useTheme, type ThemeChoice } from '@/lib/theme'
@@ -89,6 +93,8 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
   const dialogs = useDialogs()
   const theme = useTheme()
   const { policy, setPolicy } = usePolicy()
+  const presets = usePresets()
+  const confirmDeletePreset = useConfirmDeletePreset()
   const { onTab, openTerminal, startRename, setQuery, close, stop } = handlers
 
   return useMemo(() => {
@@ -172,6 +178,36 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
         port,
         actions,
         data: { kind: 'port', forward: f, info },
+      })
+    }
+
+    // Presets: Enter opens one, or closes it when all its ports are open;
+    // Cmd+Enter edits it.
+    for (const preset of presets.presets) {
+      const { open, state } = presets.statusOf(preset)
+      const ports = preset.entries.map((e) => ':' + e.remote_port)
+      const actions: SpotAction[] = [
+        state === 'open'
+          ? { id: 'close', label: t('Close preset'), icon: Square, run: () => presets.close(preset) }
+          : { id: 'open', label: state === 'partial' ? t('Open the rest') : t('Open preset'), icon: Play, run: () => presets.open(preset) },
+        { id: 'edit', label: t('Edit preset'), icon: Pencil, away: true, run: () => dialogs.editPreset({ preset }) },
+        { id: 'delete', label: t('Delete preset'), icon: Trash2, destructive: true, away: true, run: () => confirmDeletePreset(preset) },
+      ]
+      if (state === 'partial') {
+        actions.splice(2, 0, { id: 'close', label: t('Close preset'), icon: Square, run: () => presets.close(preset) })
+      }
+      items.push({
+        id: 'preset:' + preset.name,
+        group: 'presets',
+        title: preset.name,
+        subtitle: ports.join(' · '),
+        monoSubtitle: true,
+        icon: Layers,
+        tone: state === 'closed' ? 'sky' : 'emerald',
+        meta: open.length + '/' + preset.entries.length,
+        fields: [preset.name, t('Preset'), ...ports, ...preset.entries.map((e) => e.label || '')],
+        actions,
+        data: { kind: 'preset', preset, open, state },
       })
     }
 
@@ -534,5 +570,5 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
       })
 
     return items
-  }, [t, lang, setLang, panel, dialogs, theme, policy, setPolicy, onTab, openTerminal, startRename, setQuery, close, stop])
+  }, [t, lang, setLang, panel, dialogs, presets, confirmDeletePreset, theme, policy, setPolicy, onTab, openTerminal, startRename, setQuery, close, stop])
 }

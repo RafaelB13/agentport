@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { PresetEditOptions } from './presets'
 import type { ClosedForward, PendingRequest, ProfileEntry } from './types'
 
 export interface ConfirmOptions {
@@ -29,6 +30,8 @@ export type InfoTab = 'about' | 'start' | 'mcp' | 'sec' | 'trouble'
 export interface Dialogs {
   confirm: (options: ConfirmOptions) => void
   editPort: (options: EditOptions) => void
+  // editPreset opens the preset dialog, for a new preset or an existing one.
+  editPreset: (options: PresetEditOptions) => void
   switchTo: (profile: ProfileEntry) => void
   openConnect: () => void
   openInfo: (tab?: InfoTab) => void

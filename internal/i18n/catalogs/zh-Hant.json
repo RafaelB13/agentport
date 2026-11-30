@@ -145,5 +145,18 @@
   "Open server ports on this machine, without an agent": "在此電腦上開啟伺服器的連接埠，不需代理程式",
   "Opens ports of the server on this machine, as \"Open port\" in the panel does. The\nforwards are yours (shown as \"You\" in the panel). 5173:3000 opens the server's port\n5173 on local port 3000; without a local port the same number is used. If the local\nport is busy, another free one is used and the output says which.\n\n  --label TEXT   name shown for the port\n  --path /x      path added to the URL\n  --duration     session (the default), 1h, or pin (kept until you close it)\n  --open         open the URL in the browser\n  --json         print JSON": "在此電腦上開啟伺服器的連接埠，與面板中的「開啟連接埠」相同。這些轉送屬於你（面板中顯示為「你」）。\n5173:3000 會把伺服器的連接埠 5173 開在本機連接埠 3000；未指定本機連接埠時使用相同號碼。若本機連接埠已被占用，會改用另一個可用的連接埠，輸出會說明是哪一個。\n\n  --label 文字   連接埠顯示的名稱\n  --path /x      加在網址後面的路徑\n  --duration     session（預設）、1h 或 pin（保留至你關閉為止）\n  --open         在瀏覽器中開啟網址\n  --json         輸出 JSON",
   "%s is down": "%s 已停止回應",
-  "%s is back up after %s": "%s 已恢復，中斷了 %s"
+  "%s is back up after %s": "%s 已恢復，中斷了 %s",
+  "%q is not a valid preset name: use 1 to %d letters, digits, spaces, '-', '_' or '.'": "%q 不是有效的預設組名稱：請使用 1 到 %d 個字母、數字、空格、'-'、'_' 或 '.'",
+  "--duration is only for save": "--duration 只能用於 save",
+  "--from-group is only for save": "--from-group 只能用於 save",
+  "Deleted preset %q.": "已刪除預設組 %q。",
+  "No port of preset %q was open.": "預設組 %q 沒有開啟中的連接埠。",
+  "No presets. Save one with `agentport preset save NAME PORT...`.": "沒有預設組。用 `agentport preset save 名稱 連接埠...` 儲存一個。",
+  "Saved preset %q: %s": "已儲存預設組 %q：%s",
+  "a preset holds at most %d ports": "一個預設組最多 %d 個連接埠",
+  "give the ports or --from-group, one of them": "請指定連接埠或 --from-group，擇一",
+  "save the ports open in this group": "儲存此群組中開啟的連接埠",
+  "unknown preset action %q; use list, open, close, save or delete": "未知的預設組動作 %q；請使用 list、open、close、save 或 delete",
+  "Save groups of ports and open or close them together": "儲存連接埠群組，一次開啟或關閉",
+  "A preset is a saved, named group of ports, such as \"shop = 3002 + 5432 + 6379\",\nkept per profile. Opening it opens every port as \"Open port\" does; ports that are\nalready open are skipped, and a busy local port gets another free one (the output\nsays which). The forwards opened get the preset's name as their group, and closing\nthe preset closes the forwards of that group.\n\n  list           the presets, with how many of their ports are open\n  open NAME      open every port of the preset\n  close NAME     close the forwards of the preset's group\n  save NAME      create or replace a preset from ports (5432:15432 sets the local\n                 port) or, with --from-group, from the ports open in that group\n  delete NAME    delete the preset (open ports stay open)\n  --duration     session (the default), 1h, or pin, for the ports the preset opens\n  --json         print JSON": "預設組是一組已儲存、具名的連接埠，例如 \"shop = 3002 + 5432 + 6379\"，\n依設定檔分別保存。開啟它會像「開啟連接埠」一樣開啟每個連接埠；已開啟的連接埠\n會略過，本機連接埠被占用時改用另一個空閒的（輸出會說明是哪一個）。開啟的轉送\n以預設組名稱作為群組，關閉預設組會關閉該群組的轉送。\n\n  list           列出預設組，以及其中有多少連接埠已開啟\n  open 名稱      開啟預設組的每個連接埠\n  close 名稱     關閉預設組群組中的轉送\n  save 名稱      由連接埠建立或取代預設組（5432:15432 指定本機連接埠），\n                 或用 --from-group 由該群組中開啟的連接埠建立\n  delete 名稱    刪除預設組（已開啟的連接埠保持開啟）\n  --duration     session（預設）、1h 或 pin，套用於預設組開啟的連接埠\n  --json         輸出 JSON"
 }

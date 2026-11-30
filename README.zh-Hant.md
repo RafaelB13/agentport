@@ -351,6 +351,21 @@ agentport companion open m2
 
 `ports` 列出伺服器上正在監聽的連接埠，並標示已轉送的連接埠；`forward` 開啟一個連接埠，與面板中的 **開啟連接埠** 相同，並印出其網址（`5173:3000` 可指定本機連接埠，`--open` 會在瀏覽器中開啟）；`forwards` 列出已轉送的連接埠；`unforward` 關閉一個連接埠（或以 `--all` 全部關閉）；`companion open` 開啟面板。
 
+### 連接埠預設組
+
+預設組以一個名稱保存一組連接埠，例如 `shop` = 3002 + 5432 + 6379，讓你一鍵一起開啟或關閉。預設組依設定檔分別保存在這台電腦上。
+
+在面板中，於 **開啟中** 分頁的群組標題（或選取多列後）按 **儲存為預設組**，即可保存這些連接埠。預設組會以小標籤顯示在已開啟的連接埠上方：按標籤會開啟該預設組，或在其連接埠全部開啟時關閉它；標籤的選單可以編輯（重新命名、新增或移除連接埠）或刪除。在搜尋（⌘K）中，**預設組** 群組也一樣：Enter 開啟或關閉，⌘Enter 編輯。
+
+```bash
+agentport preset save shop 3002 5432:15432 6379 --profile m2
+agentport preset open shop --profile m2
+agentport preset close shop --profile m2
+agentport preset list --profile m2
+```
+
+開啟預設組時會略過已開啟的連接埠；本機連接埠被占用時，會像 `forward` 一樣改用另一個空閒的連接埠並說明是哪一個。它開啟的轉送以預設組名稱作為群組，關閉預設組只會關閉該群組。`save --from-group 名稱` 會保存某個群組中開啟的連接埠，`delete` 會刪除預設組（其已開啟的連接埠保持開啟）。
+
 沒有代理程式時少了什麼：沒有人會代你要求連接埠，因此也沒有要核准的要求。MCP 工具、**代理程式的請求** 卡片，以及 `agentport requests`、`approve` 與 `deny` 指令，都只適用於代理程式送出的要求。之後可以用 `agentport connect m2` 加入代理程式。
 
 ## 面板

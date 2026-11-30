@@ -14,11 +14,13 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { portsApi } from '@/lib/api'
 import { DialogsContext, type ConfirmOptions, type EditOptions, type InfoTab } from '@/lib/dialogs'
+import type { PresetEditOptions } from '@/lib/presets'
 import { useI18n } from '@/lib/i18n'
 import { usePanel } from '@/lib/panel'
 import { readStored, writeStored } from '@/lib/storage'
 import type { ProfileEntry } from '@/lib/types'
 import { EditPortDialog } from './edit-port-dialog'
+import { PresetDialog } from '@/components/presets/preset-dialog'
 import { ConnectDialog, InfoDialog, ShortcutsDialog } from './info-dialogs'
 import { NamedDialog } from './named-dialog'
 
@@ -28,6 +30,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
   const panel = usePanel()
   const [confirmState, setConfirmState] = useState<ConfirmOptions | null>(null)
   const [edit, setEdit] = useState<EditOptions | null>(null)
+  const [preset, setPreset] = useState<PresetEditOptions | null>(null)
   const [switching, setSwitching] = useState<ProfileEntry | null>(null)
   const [connect, setConnect] = useState(false)
   const [info, setInfo] = useState<InfoTab | null>(null)
@@ -70,14 +73,15 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
     () => ({
       confirm: setConfirmState,
       editPort: setEdit,
+      editPreset: setPreset,
       switchTo,
       openConnect: () => setConnect(true),
       openInfo,
       openShortcuts: () => setShortcuts(true),
       openNamed: () => setNamed(true),
-      anyOpen: Boolean(confirmState || edit || switching || connect || info || shortcuts || named),
+      anyOpen: Boolean(confirmState || edit || preset || switching || connect || info || shortcuts || named),
     }),
-    [switchTo, openInfo, confirmState, edit, switching, connect, info, shortcuts, named],
+    [switchTo, openInfo, confirmState, edit, preset, switching, connect, info, shortcuts, named],
   )
 
   return (
@@ -85,6 +89,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
       {children}
       <ConfirmDialog options={confirmState} onClose={() => setConfirmState(null)} />
       <EditPortDialog options={edit} onClose={() => setEdit(null)} />
+      <PresetDialog options={preset} onClose={() => setPreset(null)} />
       <SwitchDialog profile={switching} openCount={openCount} onClose={() => setSwitching(null)} />
       <ConnectDialog open={connect} onClose={() => setConnect(false)} />
       <InfoDialog

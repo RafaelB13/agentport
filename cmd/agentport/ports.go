@@ -27,7 +27,7 @@ import (
 
 // valueFlags are the port commands' flags that take a value, so the parser knows
 // which word after them is not a positional argument.
-var valueFlags = map[string]bool{"--profile": true, "--port": true, "--local": true, "--duration": true, "--label": true, "--path": true}
+var valueFlags = map[string]bool{"--profile": true, "--port": true, "--local": true, "--duration": true, "--label": true, "--path": true, "--from-group": true}
 
 // splitArgs separates flags from positional arguments, in any order. A word
 // such as "-1" is a (wrong) port number, not a flag, so it stays positional and
