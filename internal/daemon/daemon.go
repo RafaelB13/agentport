@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/rafaelb13/agentport/internal/bridge"
+	"github.com/rafaelb13/agentport/internal/namedurl"
 	"github.com/rafaelb13/agentport/internal/paths"
 	"github.com/rafaelb13/agentport/internal/release"
 )
@@ -39,7 +40,10 @@ type State struct {
 const shutdownGrace = 2 * time.Second
 
 type Daemon struct {
-	Bridge   *bridge.Bridge
+	Bridge *bridge.Bridge
+	// Proxy serves the named addresses of every profile's forwards. It is nil
+	// when the daemon was started without a proxy.
+	Proxy    *namedurl.Proxy
 	State    State
 	server   *http.Server
 	listener net.Listener
@@ -47,9 +51,35 @@ type Daemon struct {
 	closing  sync.Once
 }
 
-// Start launches a loopback daemon. The control token is required for the
-// control endpoints and is never accepted from a remote bind.
+// Options configures StartWith.
+type Options struct {
+	ControlToken string
+	// Proxy turns on the named-address proxy. Nil leaves it off.
+	Proxy *ProxyConfig
+}
+
+// ProxyConfig says which ports the named-address proxy tries.
+type ProxyConfig struct {
+	Preferred int
+	Fallback  int
+}
+
+// routesTTL drops the routes of a Companion that stopped refreshing them, as
+// one that crashed. Companions refresh well within it.
+const routesTTL = 90 * time.Second
+
+// Start launches a loopback daemon without the named-address proxy. The
+// control token is required for the control endpoints and is never accepted
+// from a remote bind.
 func Start(controlToken string) (*Daemon, error) {
+	return StartWith(Options{ControlToken: controlToken})
+}
+
+// StartWith launches a loopback daemon. With a proxy configuration it also
+// serves named addresses; a proxy that cannot bind is reported in its status
+// and does not stop the bridge.
+func StartWith(options Options) (*Daemon, error) {
+	controlToken := options.ControlToken
 	if controlToken == "" {
 		return nil, errors.New("control token is required")
 	}
@@ -59,12 +89,26 @@ func Start(controlToken string) (*Daemon, error) {
 		return nil, err
 	}
 	d := &Daemon{Bridge: b, listener: l, done: make(chan struct{})}
+	daemonPort := l.Addr().(*net.TCPAddr).Port
+	if options.Proxy != nil {
+		d.Proxy = namedurl.New(namedurl.Options{
+			Preferred: options.Proxy.Preferred,
+			Fallback:  options.Proxy.Fallback,
+			TTL:       routesTTL,
+			// The bridge and the Companions' control APIs are never proxied.
+			Blocked: func(port int) bool { return port == daemonPort || b.UpstreamPort(port) },
+		})
+		_ = d.Proxy.Start()
+	}
 	d.State = State{Address: l.Addr().String(), ControlToken: controlToken, PID: os.Getpid(), UpdatedAt: time.Now().UTC()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/control/persistent-session", d.persistentSession)
 	mux.HandleFunc("/v1/control/upstream", d.upstream)
 	mux.HandleFunc("/v1/control/release", d.release)
 	mux.HandleFunc("/v1/control/shutdown", d.shutdown)
+	mux.HandleFunc("/v1/control/routes", d.routes)
+	mux.HandleFunc("/v1/control/routes/remove", d.removeRoutes)
+	mux.HandleFunc("/v1/control/proxy", d.proxy)
 	mux.Handle("/", b.Handler())
 	d.server = &http.Server{
 		Handler:           noStore(authControl(controlToken, mux)),
@@ -74,6 +118,9 @@ func Start(controlToken string) (*Daemon, error) {
 	}
 	if err := saveState(d.State); err != nil {
 		l.Close()
+		if d.Proxy != nil {
+			_ = d.Proxy.Close()
+		}
 		return nil, err
 	}
 	go func() { _ = d.server.Serve(l) }()
@@ -102,6 +149,9 @@ func (d *Daemon) Done() <-chan struct{} { return d.done }
 
 func (d *Daemon) Close() error {
 	d.closing.Do(func() { close(d.done) })
+	if d.Proxy != nil {
+		_ = d.Proxy.Close()
+	}
 	if d.server == nil {
 		return nil
 	}

@@ -91,13 +91,18 @@ func (f *fakeBridge) serve(w http.ResponseWriter, r *http.Request) {
 			if f.pending {
 				state = portsproto.StatePendingApproval
 			}
-			results = append(results, portsproto.PortResult{RemotePort: p.RemotePort, State: state,
-				LocalPort: p.RemotePort, URL: portsproto.URL(p.RemotePort, p.Path), RequestID: "r-1"})
+			result := portsproto.PortResult{RemotePort: p.RemotePort, State: state,
+				LocalPort: p.RemotePort, URL: portsproto.URL(p.RemotePort, p.Path), RequestID: "r-1"}
+			if p.Label != "" && !f.pending {
+				result.Name, result.NamedURL = p.Label, "http://"+p.Label+".m2.localhost:47080"+p.Path
+			}
+			results = append(results, result)
 		}
 		_ = json.NewEncoder(w).Encode(portsproto.ForwardResponse{Results: results})
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/forwards":
 		_ = json.NewEncoder(w).Encode(portsproto.ForwardsResponse{Forwards: []portsproto.ForwardInfo{
-			{RemotePort: 3000, LocalPort: 3000, URL: "http://localhost:3000", Origin: "agent", State: "active", Mine: true, Owners: []string{"claude-code"},
+			{RemotePort: 3000, LocalPort: 3000, URL: "http://localhost:3000", Name: "web", NamedURL: "http://web.m2.localhost:47080",
+				Origin: "agent", State: "active", Mine: true, Owners: []string{"claude-code"},
 				Health: &portsproto.ForwardHealth{State: portsproto.HealthDown, Since: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC), LastError: "connection closed by the server"}},
 		}})
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/forwards/unforward":
@@ -199,7 +204,7 @@ func TestPortsListMergesForwardedAndHidesSshd(t *testing.T) {
 	if !containsInt(seen.ExcludePorts, 22) || !containsInt(seen.ExcludePorts, 39123) {
 		t.Fatalf("exclude list = %v, want sshd and the bridge port", seen.ExcludePorts)
 	}
-	for _, want := range []string{`"port":3000`, `"forwarded":{"local_port":3000,"url":"http://localhost:3000","mine":true}`} {
+	for _, want := range []string{`"port":3000`, `"forwarded":{"local_port":3000,"url":"http://localhost:3000","named_url":"http://web.m2.localhost:47080","mine":true}`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("ports_list %s does not contain %s", text, want)
 		}
@@ -462,4 +467,28 @@ func containsInt(xs []int, v int) bool {
 		}
 	}
 	return false
+}
+
+func TestPortToolsGiveTheNamedAddress(t *testing.T) {
+	bridge := newFakeBridge(t)
+	session, _ := portsSession(t, bridge, nil)
+	text, isErr := callText(t, session, "ports_forward", map[string]any{
+		"reason": "site", "ports": []map[string]any{{"remote_port": 3000, "label": "site", "path": "/app"}},
+	})
+	if isErr || !strings.Contains(text, `"name":"site"`) || !strings.Contains(text, `"named_url":"http://site.m2.localhost:47080/app"`) {
+		t.Fatalf("ports_forward = %s", text)
+	}
+	text, isErr = callText(t, session, "forwards_list", map[string]any{})
+	if isErr || !strings.Contains(text, `"named_url":"http://web.m2.localhost:47080"`) {
+		t.Fatalf("forwards_list = %s", text)
+	}
+	tools, err := session.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools.Tools {
+		if (tool.Name == "ports_forward" || tool.Name == "forwards_list") && !strings.Contains(tool.Description, "named_url") {
+			t.Errorf("%s does not tell the agent about named_url: %s", tool.Name, tool.Description)
+		}
+	}
 }

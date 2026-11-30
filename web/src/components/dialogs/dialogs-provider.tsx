@@ -20,6 +20,7 @@ import { readStored, writeStored } from '@/lib/storage'
 import type { ProfileEntry } from '@/lib/types'
 import { EditPortDialog } from './edit-port-dialog'
 import { ConnectDialog, InfoDialog, ShortcutsDialog } from './info-dialogs'
+import { NamedDialog } from './named-dialog'
 
 const SWITCH_KEY = 'agentport.switch'
 
@@ -32,6 +33,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState<InfoTab | null>(null)
   const [lastInfo, setLastInfo] = useState<InfoTab>('about')
   const [shortcuts, setShortcuts] = useState(false)
+  const [named, setNamed] = useState(false)
 
   const openCount = panel.forwards.length
 
@@ -72,9 +74,10 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
       openConnect: () => setConnect(true),
       openInfo,
       openShortcuts: () => setShortcuts(true),
-      anyOpen: Boolean(confirmState || edit || switching || connect || info || shortcuts),
+      openNamed: () => setNamed(true),
+      anyOpen: Boolean(confirmState || edit || switching || connect || info || shortcuts || named),
     }),
-    [switchTo, openInfo, confirmState, edit, switching, connect, info, shortcuts],
+    [switchTo, openInfo, confirmState, edit, switching, connect, info, shortcuts, named],
   )
 
   return (
@@ -93,6 +96,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
         onClose={() => setInfo(null)}
       />
       <ShortcutsDialog open={shortcuts} onClose={() => setShortcuts(false)} />
+      <NamedDialog open={named} onClose={() => setNamed(false)} />
     </DialogsContext.Provider>
   )
 }

@@ -390,13 +390,17 @@ func runForwards(args []string) error {
 		return nil
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "REMOTE\tLOCAL\tSTATE\tHEALTH\tORIGIN\tOWNERS\tURL")
+	fmt.Fprintln(tw, "REMOTE\tLOCAL\tSTATE\tHEALTH\tORIGIN\tOWNERS\tURL\tNAMED URL")
 	for _, f := range st.Forwards {
 		health := "-"
 		if f.Health != nil {
 			health = f.Health.State
 		}
-		fmt.Fprintf(tw, "%d\t%d\t%s\t%s\t%s\t%s\t%s\n", f.RemotePort, f.LocalPort, f.State, health, f.Origin, strings.Join(f.Owners, ","), f.URL)
+		named := f.NamedURL
+		if named == "" {
+			named = "-"
+		}
+		fmt.Fprintf(tw, "%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n", f.RemotePort, f.LocalPort, f.State, health, f.Origin, strings.Join(f.Owners, ","), f.URL, named)
 	}
 	return tw.Flush()
 }

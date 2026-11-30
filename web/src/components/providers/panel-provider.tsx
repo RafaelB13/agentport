@@ -46,7 +46,12 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   const t = useCallback<Translate>((key, vars) => tRef.current(key, vars), [])
 
   const [status, setStatus] = useState<CompanionStatus | null>(null)
-  const [settings, setSettings] = useState<PanelSettings>({ auto_open: true, notify: true })
+  const [settings, setSettings] = useState<PanelSettings>({
+    auto_open: true,
+    notify: true,
+    named_addresses: true,
+    rewrite_host: false,
+  })
   const [profiles, setProfiles] = useState<ProfileEntry[]>([])
   const [forwards, setForwards] = useState<Forward[]>([])
   const [pending, setPending] = useState<PendingRequest[]>([])
@@ -126,12 +131,30 @@ export function PanelProvider({ children }: { children: ReactNode }) {
       try {
         setSettings(await api<PanelSettings>('PUT', '/api/settings', next))
         toast.success(t('Saved'))
+        // The Companion applies named-address changes in the background.
+        if ('named_addresses' in patch || 'rewrite_host' in patch) setTimeout(() => void loadStatus(), 700)
       } catch (error) {
         toast.error(errorText(error))
         await loadSettings()
       }
     },
-    [settings, loadSettings, t],
+    [settings, loadSettings, loadStatus, t],
+  )
+
+  const setProxyPort = useCallback(
+    async (port: number) => {
+      try {
+        await api('PUT', '/api/named', { fallback_port: port })
+        toast.success(t('Saved'))
+        await loadStatus()
+        setTimeout(() => void loadStatus(), 700)
+        return true
+      } catch (error) {
+        toast.error(errorText(error))
+        return false
+      }
+    },
+    [loadStatus, t],
   )
 
   const checkLocal = useCallback(async (port: number) => {
@@ -271,6 +294,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
           local_port: c.local_port,
           label: c.label || '',
           path: c.path || '',
+          name: c.name || '',
           closed_at: c.closed_at,
           ...changes,
         })
@@ -450,6 +474,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     loadProfiles,
     loadDetected,
     saveSettings,
+    setProxyPort,
     checkLocal,
     healthOf,
     openPort,

@@ -3,6 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Command as CommandPrimitive } from 'cmdk'
 import { ChevronLeft, LoaderCircle, Plus, Search, TextCursorInput, TriangleAlert } from 'lucide-react'
 import { useI18n, type Translate } from '@/lib/i18n'
+import { openUrl } from '@/lib/named'
 import { useMediaQuery } from '@/lib/media'
 import { usePanel } from '@/lib/panel'
 import {
@@ -339,7 +340,7 @@ export function SpotlightDialog({ open, initialQuery, onClose, onTab, openTermin
               id: 'rename',
               group: 'open',
               title: name || t('No name'),
-              subtitle: f.url + (f.path || ''),
+              subtitle: openUrl(f),
               monoSubtitle: true,
               icon: TextCursorInput,
               tone: 'brand',

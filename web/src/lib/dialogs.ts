@@ -16,6 +16,10 @@ export interface EditOptions {
   local: number
   label: string
   path: string
+  // name is the forward's current named-address name (the automatic one when
+  // customName is empty).
+  name?: string
+  customName?: string
   closed?: ClosedForward
   request?: PendingRequest
 }
@@ -29,6 +33,7 @@ export interface Dialogs {
   openConnect: () => void
   openInfo: (tab?: InfoTab) => void
   openShortcuts: () => void
+  openNamed: () => void
   // anyOpen is true while a dialog is on screen; keyboard shortcuts wait.
   anyOpen: boolean
 }

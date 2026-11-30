@@ -118,3 +118,16 @@ func offlineMessage(sessionID string) string {
 	}
 	return "the Companion for this server is not running; ask the user to run `agentport companion start " + profile + "` on their machine"
 }
+
+// UpstreamPort reports whether port is the control API port of a registered
+// Companion. The named-address proxy refuses to route to those ports.
+func (b *Bridge) UpstreamPort(port int) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, up := range b.upstreams {
+		if _, value, err := net.SplitHostPort(up.address); err == nil && value == strconv.Itoa(port) {
+			return true
+		}
+	}
+	return false
+}
