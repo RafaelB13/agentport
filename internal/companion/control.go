@@ -56,6 +56,10 @@ type ControlOptions struct {
 	CloseProfile func(profile string) (int, error)
 	// Terminal builds the command of a server terminal. Nil disables the terminal.
 	Terminal func() (*exec.Cmd, error)
+	// Named reports named addresses; SetProxyPort changes the proxy's
+	// machine-wide fallback port. Nil Named answers named addresses as off.
+	Named        func() NamedStatus
+	SetProxyPort func(port int) error
 }
 
 // StartControl starts the loopback control server. An optional ports handler
@@ -229,6 +233,10 @@ func (c *ControlServer) viewHandler(prefix string, options ControlOptions) http.
 			writeJSON(w, map[string]int{"closed": closed})
 			return
 		}
+		if r.URL.Path == prefix+"/api/named" {
+			c.namedAPI(w, r, options)
+			return
+		}
 		if r.URL.Path == prefix+"/api/terminal" {
 			c.terminalAPI(w, r, options)
 			return
@@ -265,7 +273,12 @@ func (c *ControlServer) settingsAPI(w http.ResponseWriter, r *http.Request, opti
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		var settings PanelSettings
+		// A body that leaves a field out keeps its current value.
+		settings, err := options.Settings()
+		if err != nil {
+			http.Error(w, "settings unavailable", http.StatusInternalServerError)
+			return
+		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&settings); err != nil {
 			http.Error(w, "invalid settings", http.StatusBadRequest)
 			return
@@ -275,6 +288,43 @@ func (c *ControlServer) settingsAPI(w http.ResponseWriter, r *http.Request, opti
 			return
 		}
 		writeJSON(w, settings)
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+// namedAPI reports named addresses (GET) or changes the proxy's fallback port (PUT).
+func (c *ControlServer) namedAPI(w http.ResponseWriter, r *http.Request, options ControlOptions) {
+	status := func() NamedStatus {
+		if options.Named == nil {
+			return NamedStatus{Domain: options.Profile + ".localhost"}
+		}
+		return options.Named()
+	}
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, status())
+	case http.MethodPut:
+		if !panelRequestAllowed(r) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		var body struct {
+			FallbackPort int `json:"fallback_port"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil || !ValidFallbackPort(body.FallbackPort) {
+			http.Error(w, "the fallback port must be between 1024 and 65535", http.StatusBadRequest)
+			return
+		}
+		if options.SetProxyPort == nil {
+			http.Error(w, "named addresses are not available", http.StatusServiceUnavailable)
+			return
+		}
+		if err := options.SetProxyPort(body.FallbackPort); err != nil {
+			http.Error(w, "the proxy port could not be changed", http.StatusBadGateway)
+			return
+		}
+		writeJSON(w, status())
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}

@@ -23,6 +23,12 @@ export function StatusBar() {
   const s = panel.status
   const up = Boolean(s?.tunnel?.connected)
   const tunnelError = s && !up ? s.tunnel?.last_error || '' : ''
+  const named = s?.named
+  const namedText = !named?.enabled
+    ? t('Off')
+    : named.running
+      ? '*.' + named.domain + (named.port && named.port !== 80 ? ':' + named.port : '')
+      : t('down')
   const sessions = new Set(sessionNames(panel.forwards))
   for (const p of panel.pending) if (p.session) sessions.add(p.session)
 
@@ -59,6 +65,9 @@ export function StatusBar() {
         </Item>
         <Item label={t('Ports open')} className="shrink-0">
           {panel.forwards.length}
+        </Item>
+        <Item label={t('Named addresses')} className="hidden min-w-0 lg:flex">
+          <span className={cn('font-mono', named?.enabled && !named.running && 'text-red-600 dark:text-red-400')}>{namedText}</span>
         </Item>
         <Item label={t('Panel')} className="hidden shrink-0 md:flex">
           <span className="font-mono">{window.location.host}</span>

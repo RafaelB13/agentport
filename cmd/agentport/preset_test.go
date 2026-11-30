@@ -161,7 +161,7 @@ func TestPresetSaveFromAGroup(t *testing.T) {
 func TestPresetOpenReportsSkippedAndRemappedPorts(t *testing.T) {
 	fake := &presetCompanion{answers: map[string]any{
 		"POST /v1/ports/presets/my%20shop/open": map[string]any{"preset": "my shop", "results": []map[string]any{
-			{"remote_port": 3002, "requested_local_port": 3002, "local_port": 3002, "url": "http://localhost:3002", "state": "opened"},
+			{"remote_port": 3002, "requested_local_port": 3002, "local_port": 3002, "url": "http://localhost:3002", "named_url": "http://web.m2.localhost:3002", "state": "opened"},
 			{"remote_port": 5432, "requested_local_port": 5432, "local_port": 5433, "url": "http://localhost:5433", "state": "opened", "message": "local port 5432 is busy"},
 			{"remote_port": 6379, "requested_local_port": 6379, "local_port": 6379, "url": "http://localhost:6379", "state": "already_open"},
 			{"remote_port": 22, "requested_local_port": 22, "state": "error", "message": "port is blocked for forwarding"},
@@ -172,7 +172,7 @@ func TestPresetOpenReportsSkippedAndRemappedPorts(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "1 of 4 ports") {
 		t.Fatalf("a failed port must fail the command, got %v", err)
 	}
-	wantOut := "Opened port 3002: http://localhost:3002\n" +
+	wantOut := "Opened port 3002: http://localhost:3002\n  http://web.m2.localhost:3002\n" +
 		"Opened port 5432: http://localhost:5433 (local port 5432 is busy; using 5433)\n" +
 		"Port 6379 was already forwarded: http://localhost:6379\n"
 	if stdout != wantOut {

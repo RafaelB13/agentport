@@ -130,7 +130,15 @@ export function OpenPorts() {
         onStartRename={() => setRenaming(f.remote_port)}
         onEndRename={() => setRenaming(null)}
         onEdit={() =>
-          dialogs.editPort({ mode: 'edit', remote: f.remote_port, local: f.local_port, label: f.label || '', path: f.path || '' })
+          dialogs.editPort({
+            mode: 'edit',
+            remote: f.remote_port,
+            local: f.local_port,
+            label: f.label || '',
+            path: f.path || '',
+            name: f.name,
+            customName: f.custom_name,
+          })
         }
         onClose={() => confirmClose([f.remote_port], t('Close :{port}?', { port: f.remote_port }), f)}
       />

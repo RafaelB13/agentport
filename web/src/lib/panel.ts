@@ -20,6 +20,7 @@ export interface ForwardChanges {
   path?: string
   local_port?: number
   duration?: string
+  name?: string
 }
 
 export interface ReopenChanges {
@@ -27,6 +28,7 @@ export interface ReopenChanges {
   path?: string
   local_port?: number
   duration?: string
+  name?: string
 }
 
 export interface Panel {
@@ -55,6 +57,9 @@ export interface Panel {
   loadProfiles: () => Promise<void>
   loadDetected: (refresh: boolean) => Promise<void>
   saveSettings: (patch: Partial<PanelSettings>) => Promise<void>
+  // setProxyPort changes the named-address proxy's fallback port, for every
+  // server on this machine.
+  setProxyPort: (port: number) => Promise<boolean>
   checkLocal: (port: number) => Promise<LocalCheck>
   healthOf: (port: number) => Promise<LocalHealth>
   openPort: (port: number) => Promise<boolean>

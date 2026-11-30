@@ -22,6 +22,7 @@ export function ClosedPorts() {
       local: c.local_port,
       label: c.label || '',
       path: c.path || '',
+      customName: c.name,
       closed: c,
     })
   }

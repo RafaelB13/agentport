@@ -5,6 +5,7 @@ import { ServiceBadges } from '@/components/ports/service-badges'
 import { Badge } from '@/components/ui/badge'
 import { closedReason, fmtDateTime, fmtDuration, fmtTime } from '@/lib/format'
 import { useI18n, type Translate } from '@/lib/i18n'
+import { rawUrl } from '@/lib/named'
 import { serviceFacts, usageParts } from '@/lib/service'
 import { MOD_KEY, type SpotAction, type SpotItem } from '@/lib/spotlight'
 import type { Forward } from '@/lib/types'
@@ -88,7 +89,8 @@ export function SpotlightPreview({
       body = (
         <Rows
           rows={[
-            [t('URL'), f.url + (f.path || ''), true],
+            [t('Named address'), f.named_url, true],
+            [t('Local address'), rawUrl(f), true],
             [t('State'), stateText(t, f)],
             [t('Origin'), f.origin === 'manual' ? t('You opened it') : t('An agent asked for it')],
             [t('Owners'), owners.join(', ')],

@@ -22,6 +22,7 @@ type PresetPortResult struct {
 	RequestedLocalPort int    `json:"requested_local_port"`
 	LocalPort          int    `json:"local_port,omitempty"`
 	URL                string `json:"url,omitempty"`
+	NamedURL           string `json:"named_url,omitempty"`
 	Group              string `json:"group,omitempty"`
 	State              string `json:"state"`
 	Message            string `json:"message,omitempty"`
@@ -74,6 +75,7 @@ func (s *Store) OpenPreset(ctx context.Context, p Preset) PresetOpenResult {
 		res := PresetPortResult{RemotePort: e.RemotePort, RequestedLocalPort: want}
 		if f := s.forwards[e.RemotePort]; f != nil {
 			res.State, res.LocalPort, res.URL, res.Group = PresetAlreadyOpen, f.local, portsproto.URL(f.local, f.path), f.group
+			res.NamedURL = s.infoLocked(f, "").NamedURL
 			out.Results = append(out.Results, res)
 			continue
 		}
@@ -99,6 +101,7 @@ func (s *Store) OpenPreset(ctx context.Context, p Preset) PresetOpenResult {
 		f.label, f.path, f.group = e.Label, e.Path, p.Name
 		_ = s.applyDurationLocked(f, p.Duration, now)
 		res.State, res.LocalPort, res.URL, res.Group, res.Message = PresetOpened, f.local, portsproto.URL(f.local, f.path), f.group, msg
+		res.NamedURL = s.infoLocked(f, "").NamedURL
 		out.Results = append(out.Results, res)
 		opened++
 	}
@@ -184,11 +187,4 @@ func (s *Store) PresetStatuses(presets []Preset) []PresetStatus {
 		out = append(out, st)
 	}
 	return out
-}
-
-// Touch marks the state changed, so open panels refresh (after a preset changed).
-func (s *Store) Touch() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.version++
 }

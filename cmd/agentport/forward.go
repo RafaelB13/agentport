@@ -107,11 +107,10 @@ func parseForwardArgs(args []string) (forwardOptions, error) {
 	return opts, nil
 }
 
-// openedForward is the Companion's answer about a forward. NamedURL is the
-// *.localhost address, when the Companion gives one.
+// openedForward is the Companion's answer about a forward. Its NamedURL (from
+// portsproto.ForwardInfo) is the *.localhost address, when the Companion gives one.
 type openedForward struct {
 	portsproto.ForwardInfo
-	NamedURL string `json:"named_url,omitempty"`
 }
 
 // forwardResult is one port of `agentport forward --json`.

@@ -550,7 +550,8 @@ lista todos los atajos.
 
 - **Abiertos**: los puertos reenviados como `:remoto → localhost:local`, con el
   nombre, la URL y etiquetas (Activo, **Agente** o **Tú**, la sesión del agente,
-  Fijado). Cada fila tiene un botón **Abrir**, que abre la dirección en una
+  Fijado). Cada fila tiene un botón **Abrir**, que abre la dirección (la
+  [dirección con nombre](#direcciones-con-nombre), si está activada) en una
   pestaña nueva, además de fijar, editar, detalles (proceso, PID, usuario,
   dirección de bind, línea de comandos, directorio de trabajo y una
   comprobación de salud TCP y HTTP) y cerrar. Puedes filtrar por sesión de
@@ -611,6 +612,58 @@ archivos. Otro servidor se conecta con `agentport setup` en una terminal; una
 pantalla de conexión en el panel está planificada (consulta
 [Modo standalone](#modo-standalone)).
 
+### Direcciones con nombre
+
+Cada puerto abierto también recibe una dirección con nombre, como
+`http://site.m2.localhost:47080` en lugar de `http://localhost:3025`. El botón
+**Abrir** y la línea de la URL de la pestaña **Abiertos** la usan; la dirección
+`localhost` sigue en los detalles y en el botón de copiar junto a la URL. El
+botón del globo en la barra superior abre los ajustes de **Direcciones con
+nombre**.
+
+- **Cómo funciona.** El puente local (uno por máquina, compartido por todos los
+  perfiles de servidor) ejecuta un pequeño proxy inverso en `127.0.0.1` y `::1`,
+  nunca en todas las interfaces. Lee el nombre de la dirección y pasa la petición
+  al puerto local de ese forward. Los cuerpos pasan en streaming, y los
+  server-sent events y los WebSockets (la recarga en caliente de Vite y Next.js)
+  funcionan.
+- **Nombres.** La dirección es `<nombre>.<perfil>.localhost`. El nombre sale de la
+  etiqueta del puerto, si no del proceso en el servidor, si no `p<puerto>`
+  (`p3025`), en minúsculas, dígitos y guiones. Dos puertos con el mismo nombre
+  reciben `-2`, `-3`, y los conservan hasta cerrarse, también entre reinicios del
+  Companion. Elige tu propio nombre con **Editar**.
+  `<puerto remoto>.<perfil>.localhost` (`3025.m2.localhost`) también funciona
+  siempre.
+- **Puerto 80 o 47080.** El proxy prueba primero el puerto 80, con el que las
+  direcciones no llevan puerto. En una dirección de loopback, el puerto 80 requiere
+  privilegios de administrador en Linux y en macOS (macOS solo levanta esa regla
+  para bind en todas las interfaces, que agentport nunca usa), así que en la
+  práctica el proxy usa el puerto alternativo 47080 y las direcciones terminan en
+  `:47080`. Un puerto que otro programa ya atiende se omite. Cambia el puerto
+  alternativo en **Direcciones con nombre**; vale para todos los servidores de la
+  máquina.
+- **Navegadores y otros programas.** Chrome, Edge y Firefox resuelven cualquier
+  nombre `*.localhost` a la dirección de loopback por sí solos. En macOS el
+  resolvedor del sistema también: en macOS 26, `curl`, `getaddrinfo` y el sistema
+  de carga de URLs de Apple (el que usa Safari) llegan a `site.m2.localhost`. Si un
+  programa no resuelve los nombres, este comando muestra líneas de `/etc/hosts`
+  para los nombres actuales. agentport nunca edita `/etc/hosts` y nunca necesita
+  `sudo`: añade las líneas tú mismo si las quieres.
+
+```bash
+agentport hosts
+```
+
+- **Servidores de desarrollo.** El proxy conserva la cabecera `Host` original
+  (Vite acepta nombres `*.localhost` por defecto) y define `X-Forwarded-Host`,
+  `X-Forwarded-Proto` y `X-Forwarded-For`. Para un servidor que solo acepta
+  `localhost`, activa **Enviar Host como localhost:&lt;puerto&gt;**.
+- **Errores.** Un nombre desconocido responde con una página que lista los nombres
+  de ese servidor; un puerto cerrado responde `502` con una página que lo dice.
+- **Desactivado.** Desactiva **Usar direcciones con nombre** para volver a los
+  enlaces `localhost` de ese servidor. Los agentes reciben la dirección con
+  nombre como `named_url` en `ports_forward` y `forwards_list`.
+
 ## Terminal
 
 El panel tiene una pestaña **Terminal** que abre una shell en el servidor conectado, para ejecutar un comando rápido sin salir del navegador. Reutiliza la conexión SSH del túnel (sin un segundo inicio de sesión), se sirve solo al panel en `127.0.0.1` y acepta conexiones únicamente desde la página propia del panel. Pueden estar abiertos hasta cuatro terminales a la vez. Cerrar el terminal, o detener el Companion, termina la sesión SSH en el servidor. El contenido del terminal nunca se escribe en los registros. En Windows, el terminal no está disponible en esta versión.
@@ -625,9 +678,9 @@ El agente ve estas herramientas a través del servidor MCP en el servidor.
 | --- | --- | --- |
 | `agentport_status` | ninguna | **Disponible ahora.** El estado del túnel, la versión de agentport y si existe un release estable más nuevo (en ese caso recomienda `agentport upgrade`). |
 | `ports_list` | `include_system?`, `only_user?` | Los puertos TCP en escucha del servidor: puerto, dirección de bind, PID, proceso, una línea de comando corta, un nombre para mostrar (el servicio de compose, el contenedor, o el proyecto y el framework, como `db (shop)` o `site · Next.js`), la imagen y las etiquetas de compose cuando Docker o Podman publica el puerto, la CPU (desde el escaneo anterior) y la memoria del dueño cuando se pueden leer, y si ya existe un forward. |
-| `ports_forward` | `reason`, `group?`, `ports[]` de `{remote_port, label?, path?}` | Pide tu aprobación como una solicitud por lotes. Por cada puerto devuelve el estado (`active`, `pending_approval`, `denied`, `skipped`), el puerto local realmente usado y la URL con el `path`. Espera hasta 2 minutos; si no has respondido, devuelve `pending_approval`, y el agente puede consultar `forwards_list` después. |
+| `ports_forward` | `reason`, `group?`, `ports[]` de `{remote_port, label?, path?}` | Pide tu aprobación como una solicitud por lotes. Por cada puerto devuelve el estado (`active`, `pending_approval`, `denied`, `skipped`), el puerto local realmente usado, la URL con el `path` y, con las direcciones con nombre activadas, `name` y `named_url` (como `http://site.m2.localhost:47080`), que el agente te da primero. Espera hasta 2 minutos; si no has respondido, devuelve `pending_approval`, y el agente puede consultar `forwards_list` después. |
 | `ports_unforward` | `ports[]` o `all` | Cierra los forwards de esta sesión. Nunca cierra un puerto de otra sesión. |
-| `forwards_list` | ninguna | Los forwards activos con su origen (agente, automático o manual), el tiempo activo y los bytes. Los forwards de otras sesiones aparecen marcados como tales y esta sesión no puede cerrarlos. |
+| `forwards_list` | ninguna | Los forwards activos con su origen (agente, automático o manual), el tiempo activo, los bytes y, con las direcciones con nombre activadas, `named_url`. Los forwards de otras sesiones aparecen marcados como tales y esta sesión no puede cerrarlos. |
 
 El agente nunca elige tu puerto local, y ninguna herramienta le permite detener un
 proceso en tu máquina. Detener un proceso es decisión tuya, tomada en el panel.
@@ -751,6 +804,10 @@ Para las herramientas de puertos y el panel:
 - Puertos bloqueados (22, 2375, 2376) y un límite de forwards simultáneos por perfil.
 - Detener un proceso en tu máquina solo es posible desde el panel, con confirmación,
   y nunca con privilegios de administrador. No es una herramienta MCP.
+- El proxy de las direcciones con nombre solo escucha en `127.0.0.1` y `::1`,
+  solo responde a nombres `*.localhost` (una defensa contra el DNS rebinding),
+  rechaza las peticiones de proxy (URLs absolutas, `CONNECT`) y nunca reenvía al
+  puente ni a la API de control de un Companion.
 
 ## Actualización
 

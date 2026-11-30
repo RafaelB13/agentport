@@ -220,6 +220,9 @@ func presetCommand(args []string, stdout, stderr io.Writer) error {
 			default:
 				fmt.Fprintln(stdout, i18n.T("Opened port %d: %s", r.RemotePort, r.URL))
 			}
+			if r.State != ports.PresetError && r.NamedURL != "" {
+				fmt.Fprintf(stdout, "  %s\n", r.NamedURL)
+			}
 		}
 	}
 	if failed > 0 {
