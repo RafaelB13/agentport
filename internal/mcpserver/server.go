@@ -27,7 +27,8 @@ type Status struct {
 var ErrNoProvider = errors.New("status provider is nil")
 
 // New constructs the MCP server: agentport_status, and, when ports is set, the
-// port tools ports_list, ports_forward, ports_unforward and forwards_list.
+// port tools ports_list, ports_forward, ports_unforward and forwards_list, and
+// the read-only service_logs.
 func New(provider StatusProvider, ports *PortTools) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "agentport", Version: buildinfo.Version}, nil)
 	mcp.AddTool(s, &mcp.Tool{
