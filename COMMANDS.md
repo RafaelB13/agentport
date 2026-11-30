@@ -367,6 +367,10 @@ agentport forwards [--profile NOME] [--json]
 agentport forward <porta-remota>[:<porta-local>] [mais portas...] [--profile NOME] [--label TEXTO] [--path /x] [--duration session|1h|pin] [--open] [--json]
 agentport unforward <porta...> [--profile NOME]
 agentport unforward --all [--profile NOME]
+agentport preset list [--profile NOME] [--json]
+agentport preset open|close|delete <nome> [--profile NOME] [--json]
+agentport preset save <nome> <porta-remota>[:<porta-local>]... [--duration session|1h|pin] [--profile NOME] [--json]
+agentport preset save <nome> --from-group <grupo> [--duration session|1h|pin] [--profile NOME] [--json]
 ```
 
 - `ports` sem perfil lista as portas da máquina em que roda (o servidor, quando
@@ -399,6 +403,25 @@ agentport unforward --all [--profile NOME]
   `agentport forward 5173 --profile m2`.
 - `unforward` fecha a porta mesmo que outro agente ou o painel a use. Um agente
   só solta o próprio uso dela (`ports_unforward`).
+- `preset` guarda grupos de portas com nome (presets), por perfil, em
+  `ports/<perfil>.presets.json` na pasta de cache do agentport (modo 0600,
+  gravado de forma atômica). Um preset tem até 50 portas; o nome tem de 1 a 40
+  letras, dígitos, espaços, `-`, `_` ou `.`, começando e terminando com letra ou
+  dígito, e é único sem diferenciar maiúsculas. `save NOME 3002 5432:15432 6379`
+  cria ou substitui o preset (`5432:15432` fixa a porta local; `--duration` vale
+  para as portas que ele abrir); `save NOME --from-group GRUPO` salva as portas
+  abertas nesse grupo. `open` abre cada porta como `forward`: as que já estão
+  abertas são puladas (sem mudar nada nelas) e uma porta local ocupada recebe
+  outra livre, dizendo qual. Os forwards abertos recebem o nome do preset como
+  grupo (`group`). `close` fecha só os forwards desse grupo; `delete` apaga o
+  preset e deixa as portas abertas. `list` mostra quantas portas de cada preset
+  estão abertas no grupo dele (`open`, `partial` ou `closed`). O painel faz o
+  mesmo pelos chips acima das portas abertas, por **Salvar como preset** no
+  cabeçalho de um grupo ou numa seleção, e pelo grupo **Presets** da busca (⌘K).
+  A API local é `GET/POST /v1/ports/presets`, `PUT/DELETE
+  /v1/ports/presets/{nome}` e `POST /v1/ports/presets/{nome}/open|close`. Um
+  arquivo de presets ilegível é movido para `.corrupt` e o Companion segue com a
+  lista vazia.
 - `forwards` mostra na coluna `HEALTH` (e em `health` no `--json`, como em
   `forwards_list`) se o serviço atrás da porta responde: `up`, `down` ou
   `unknown`, desde quando (`since`) e o último erro (`last_error`). O Companion

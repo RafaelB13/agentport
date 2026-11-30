@@ -35,7 +35,21 @@ func NewHandler(store *Store) http.Handler {
 // ports, which the panel shows as "Detected on server". Without one, the list is
 // empty and says why.
 func NewHandlerWithDetector(store *Store, detector Detector) http.Handler {
-	h := &handler{store: store, detector: detector}
+	return NewHandlerWithOptions(HandlerOptions{Store: store, Detector: detector})
+}
+
+// HandlerOptions configures the port API: the state store, the source of the
+// server's listening ports and the profile's saved presets (optional each but
+// the store).
+type HandlerOptions struct {
+	Store    *Store
+	Detector Detector
+	Presets  *PresetStore
+}
+
+// NewHandlerWithOptions is NewHandler with every optional part.
+func NewHandlerWithOptions(o HandlerOptions) http.Handler {
+	h := &handler{store: o.Store, detector: o.Detector, presets: o.Presets}
 	mux := http.NewServeMux()
 	// Remote protocol, reached through the bridge.
 	mux.HandleFunc("POST /v1/ports/sessions", h.register)
@@ -63,12 +77,19 @@ func NewHandlerWithDetector(store *Store, detector Detector) http.Handler {
 	mux.HandleFunc("GET /v1/ports/local/check", h.checkLocal)
 	mux.HandleFunc("GET /v1/ports/local/health", h.localHealth)
 	mux.HandleFunc("GET /v1/ports/detected", h.detected)
+	mux.HandleFunc("GET /v1/ports/presets", h.listPresets)
+	mux.HandleFunc("POST /v1/ports/presets", h.createPreset)
+	mux.HandleFunc("PUT /v1/ports/presets/{name}", h.updatePreset)
+	mux.HandleFunc("DELETE /v1/ports/presets/{name}", h.deletePreset)
+	mux.HandleFunc("POST /v1/ports/presets/{name}/open", h.openPreset)
+	mux.HandleFunc("POST /v1/ports/presets/{name}/close", h.closePreset)
 	return mux
 }
 
 type handler struct {
 	store    *Store
 	detector Detector
+	presets  *PresetStore
 }
 
 func (h *handler) register(w http.ResponseWriter, r *http.Request) {
@@ -284,8 +305,10 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, portsproto.CodeInvalidRequest, invalid.Error())
 	case errors.Is(err, ErrUnknownSession):
 		writeError(w, http.StatusNotFound, portsproto.CodeUnknownSession, err.Error())
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrPresetNotFound):
 		writeError(w, http.StatusNotFound, portsproto.CodeNotFound, err.Error())
+	case errors.Is(err, ErrPresetExists), errors.Is(err, ErrPresetsFull):
+		writeError(w, http.StatusConflict, portsproto.CodeConflict, err.Error())
 	case errors.Is(err, ErrNotPending), errors.Is(err, ErrAlreadyOpen), errors.Is(err, hostport.ErrNotStoppable), errors.Is(err, hostport.ErrStillBusy):
 		writeError(w, http.StatusConflict, portsproto.CodeConflict, err.Error())
 	case errors.Is(err, ErrLimitReached):

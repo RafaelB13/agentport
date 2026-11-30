@@ -164,3 +164,36 @@ export interface PortResult {
 }
 
 export type Duration = 'session' | '1h' | 'pin'
+
+// A preset is a saved, named group of ports (internal/ports/presets.go). The
+// forwards it opens get its name as their group.
+export interface PresetEntry {
+  remote_port: number
+  local_port?: number
+  label?: string
+  path?: string
+}
+
+export interface Preset {
+  name: string
+  entries: PresetEntry[]
+  duration?: Duration | ''
+  created_at: string
+  updated_at: string
+  // open_ports and state come from the Companion; the panel recomputes them
+  // from the open forwards so they follow every change at once.
+  open_ports?: number[]
+  state?: PresetState
+}
+
+export type PresetState = 'open' | 'partial' | 'closed'
+
+export interface PresetPortResult {
+  remote_port: number
+  requested_local_port: number
+  local_port?: number
+  url?: string
+  group?: string
+  state: 'opened' | 'already_open' | 'error' | (string & {})
+  message?: string
+}

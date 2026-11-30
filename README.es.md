@@ -487,6 +487,32 @@ imprime su URL (`5173:3000` elige el puerto local, `--open` lo abre en el
 navegador), `forwards` lista los puertos reenviados, `unforward` cierra uno (o
 todos, con `--all`) y `companion open` abre el panel.
 
+### Presets de puertos
+
+Un preset guarda un grupo de puertos con un nombre, por ejemplo `shop` = 3002 +
+5432 + 6379, para abrirlos o cerrarlos juntos con un clic. Los presets se guardan
+por perfil, en esta máquina.
+
+En el panel, **Guardar como preset** en la cabecera de un grupo de la pestaña
+**Abiertos** (o con filas seleccionadas) guarda esos puertos. Los presets aparecen
+como chips encima de los puertos abiertos: el chip abre el preset, o lo cierra
+cuando todos sus puertos están abiertos, y su menú lo edita (renombrar, añadir o
+quitar puertos) o lo elimina. En la búsqueda (⌘K), el grupo **Presets** hace lo
+mismo: Enter abre o cierra, ⌘Enter edita.
+
+```bash
+agentport preset save shop 3002 5432:15432 6379 --profile m2
+agentport preset open shop --profile m2
+agentport preset close shop --profile m2
+agentport preset list --profile m2
+```
+
+Abrir un preset omite los puertos que ya están abiertos y, si un puerto local está
+ocupado, usa otro libre y dice cuál, como `forward`. Los reenvíos que abre reciben
+el nombre del preset como grupo, y cerrar el preset cierra solo ese grupo.
+`save --from-group NOMBRE` guarda los puertos abiertos en un grupo, y `delete`
+elimina un preset (sus puertos abiertos siguen abiertos).
+
 Lo que no tienes sin agente: nadie pide puertos por ti, así que no hay
 solicitudes que aprobar. Las herramientas MCP, las tarjetas de **Solicitudes
 del agente** y los comandos `agentport requests`, `approve` y `deny` solo se

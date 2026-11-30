@@ -4,6 +4,7 @@ import App from './App'
 import { DialogsProvider } from './components/dialogs/dialogs-provider'
 import { I18nProvider } from './components/providers/i18n-provider'
 import { PanelProvider } from './components/providers/panel-provider'
+import { PresetsProvider } from './components/presets/presets-provider'
 import { ThemeProvider } from './components/providers/theme-provider'
 import { Toaster } from './components/ui/sonner'
 import { TooltipProvider } from './components/ui/tooltip'
@@ -18,9 +19,11 @@ createRoot(document.getElementById('root')!).render(
       <I18nProvider>
         <TooltipProvider delayDuration={250} skipDelayDuration={100}>
           <PanelProvider>
-            <DialogsProvider>
-              <App />
-            </DialogsProvider>
+            <PresetsProvider>
+              <DialogsProvider>
+                <App />
+              </DialogsProvider>
+            </PresetsProvider>
           </PanelProvider>
           <Toaster />
         </TooltipProvider>

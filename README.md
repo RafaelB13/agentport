@@ -478,6 +478,31 @@ prints its URL (`5173:3000` picks the local port, `--open` opens it in the
 browser), `forwards` lists the forwarded ports, `unforward` closes one (or
 `--all`), and `companion open` opens the panel.
 
+### Port presets
+
+A preset saves a group of ports under a name, for example `shop` = 3002 + 5432
++ 6379, so they open or close together with one click. Presets are kept per
+profile, on this machine.
+
+In the panel, **Save as preset** on a group header of the **Open** tab (or with
+rows selected) saves those ports. Presets then show as chips above the open
+ports: the chip opens its preset, or closes it when all its ports are open, and
+its menu edits (rename, add or remove ports) or deletes it. In the search (⌘K),
+the **Presets** group does the same: Enter opens or closes, ⌘Enter edits.
+
+```bash
+agentport preset save shop 3002 5432:15432 6379 --profile m2
+agentport preset open shop --profile m2
+agentport preset close shop --profile m2
+agentport preset list --profile m2
+```
+
+Opening a preset skips the ports that are already open and, when a local port is
+busy, uses another free one and says which, as `forward` does. The forwards it
+opens get the preset's name as their group, and closing the preset closes only
+that group. `save --from-group NAME` saves the ports open in a group, and
+`delete` removes a preset (its open ports stay open).
+
 What you do not have without an agent: nobody asks for ports on your behalf, so
 there are no requests to approve. The MCP tools, the **Requests from the agent**
 cards and the `agentport requests`, `approve` and `deny` commands only apply to

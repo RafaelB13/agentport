@@ -163,6 +163,34 @@ export function SpotlightPreview({
       )
       break
     }
+    case 'preset': {
+      const p = d.preset
+      const openPorts = new Set(d.open)
+      const durations: Record<string, string> = { '1h': t('1 hour'), pin: t('Until I close it') }
+      head = (
+        <span className="text-xs text-muted-foreground">
+          {d.state === 'open' ? t('All ports open') : d.state === 'partial' ? t('{n} of {total} ports open', { n: d.open.length, total: p.entries.length }) : t('Closed')}
+        </span>
+      )
+      body = (
+        <div className="space-y-3 text-xs">
+          <ul className="space-y-1.5">
+            {p.entries.map((e) => (
+              <li key={e.remote_port} className="flex min-w-0 items-center gap-2">
+                <span
+                  className={cn('size-1.5 shrink-0 rounded-full', openPorts.has(e.remote_port) ? 'bg-emerald-500' : 'bg-muted-foreground/40')}
+                  aria-hidden="true"
+                />
+                <PortRoute remote={e.remote_port} local={e.local_port || e.remote_port} className="text-xs" />
+                {e.label && <span className="min-w-0 truncate text-muted-foreground">{e.label}</span>}
+              </li>
+            ))}
+          </ul>
+          <Rows rows={[[t('Keep the ports for'), durations[p.duration || ''] || t('This session')]]} />
+        </div>
+      )
+      break
+    }
     case 'server': {
       const p = d.profile
       head = <span className="max-w-full truncate font-mono text-xs text-muted-foreground">{p.destination}</span>

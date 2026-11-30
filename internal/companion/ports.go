@@ -42,6 +42,7 @@ func ControlPath(profile string) (string, error) {
 // the forwarder that talks to the tunnel's ControlMaster, and the persisted file.
 type PortManager struct {
 	Store       *ports.Store
+	Presets     *ports.PresetStore
 	Handler     http.Handler
 	ControlPath string
 	stateFile   string
@@ -87,8 +88,17 @@ func NewPortManager(profile Profile, onError func(error)) (*PortManager, error) 
 		}
 	}
 	store.Restore(records)
+	presetFile, err := PresetsPath(profile.Name)
+	if err != nil {
+		return nil, err
+	}
+	presets, err := ports.NewPresetStore(presetFile, nil)
+	if err != nil && onError != nil {
+		onError(fmt.Errorf("presets: %w", err))
+	}
 	detector := &RemoteDetector{Destination: profile.Destination, ControlPath: controlPath, ExcludePorts: []int{profile.RemotePort}}
-	return &PortManager{Store: store, Handler: ports.NewHandlerWithDetector(store, detector), ControlPath: controlPath, stateFile: stateFile}, nil
+	handler := ports.NewHandlerWithOptions(ports.HandlerOptions{Store: store, Detector: detector, Presets: presets})
+	return &PortManager{Store: store, Presets: presets, Handler: handler, ControlPath: controlPath, stateFile: stateFile}, nil
 }
 
 // Start runs the time-based rules until ctx ends.
@@ -154,6 +164,20 @@ func portStatePath(profile string) (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, profile+".json"), nil
+}
+
+// PresetsPath is the file of a profile's saved port presets, next to its port
+// state: <cache>/agentport/ports/<profile>.presets.json. Profile names have no
+// dot, so it never collides with another profile's state file.
+func PresetsPath(profile string) (string, error) {
+	if !validProfileName(profile) {
+		return "", errors.New("companion profile name must be a simple filename")
+	}
+	dir, err := paths.Dir("ports")
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, profile+".presets.json"), nil
 }
 
 func loadPortRecords(path string) ([]ports.Record, error) {
