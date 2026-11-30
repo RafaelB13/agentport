@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/rafaelb13/agentport/internal/portscan"
@@ -90,13 +91,19 @@ func (f *fakeBridge) serve(w http.ResponseWriter, r *http.Request) {
 			if f.pending {
 				state = portsproto.StatePendingApproval
 			}
-			results = append(results, portsproto.PortResult{RemotePort: p.RemotePort, State: state,
-				LocalPort: p.RemotePort, URL: portsproto.URL(p.RemotePort, p.Path), RequestID: "r-1"})
+			result := portsproto.PortResult{RemotePort: p.RemotePort, State: state,
+				LocalPort: p.RemotePort, URL: portsproto.URL(p.RemotePort, p.Path), RequestID: "r-1"}
+			if p.Label != "" && !f.pending {
+				result.Name, result.NamedURL = p.Label, "http://"+p.Label+".m2.localhost:47080"+p.Path
+			}
+			results = append(results, result)
 		}
 		_ = json.NewEncoder(w).Encode(portsproto.ForwardResponse{Results: results})
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/forwards":
 		_ = json.NewEncoder(w).Encode(portsproto.ForwardsResponse{Forwards: []portsproto.ForwardInfo{
-			{RemotePort: 3000, LocalPort: 3000, URL: "http://localhost:3000", Origin: "agent", State: "active", Mine: true, Owners: []string{"claude-code"}},
+			{RemotePort: 3000, LocalPort: 3000, URL: "http://localhost:3000", Name: "web", NamedURL: "http://web.m2.localhost:47080",
+				Origin: "agent", State: "active", Mine: true, Owners: []string{"claude-code"},
+				Health: &portsproto.ForwardHealth{State: portsproto.HealthDown, Since: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC), LastError: "connection closed by the server"}},
 		}})
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/forwards/unforward":
 		var req portsproto.UnforwardRequest
@@ -197,7 +204,7 @@ func TestPortsListMergesForwardedAndHidesSshd(t *testing.T) {
 	if !containsInt(seen.ExcludePorts, 22) || !containsInt(seen.ExcludePorts, 39123) {
 		t.Fatalf("exclude list = %v, want sshd and the bridge port", seen.ExcludePorts)
 	}
-	for _, want := range []string{`"port":3000`, `"forwarded":{"local_port":3000,"url":"http://localhost:3000","mine":true}`} {
+	for _, want := range []string{`"port":3000`, `"forwarded":{"local_port":3000,"url":"http://localhost:3000","named_url":"http://web.m2.localhost:47080","mine":true}`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("ports_list %s does not contain %s", text, want)
 		}
@@ -244,6 +251,36 @@ func TestPortsListNamesContainersAndProjects(t *testing.T) {
 	}
 }
 
+func TestPortsListReportsResourceUse(t *testing.T) {
+	bridge := newFakeBridge(t)
+	idle, busy := 0.0, 87.5
+	session, _ := portsSession(t, bridge, func(context.Context, portscan.Options) ([]portscan.Listener, error) {
+		return []portscan.Listener{
+			{Port: 3000, Bind: "127.0.0.1", PID: 42, Process: "node", CPUPercent: &idle, MemBytes: 84 << 20},
+			{Port: 5432, Bind: "127.0.0.1", PID: 7, Process: "postgres", CPUPercent: &busy, MemBytes: 2 << 30},
+			{Port: 8080, Bind: "127.0.0.1", PID: 43, Process: "python3", MemBytes: 1 << 20}, // first scan: memory only
+		}, nil
+	})
+	text, isErr := callText(t, session, "ports_list", map[string]any{})
+	if isErr {
+		t.Fatalf("error: %s", text)
+	}
+	for _, want := range []string{`"cpu_percent":0,"mem_bytes":88080384`, `"cpu_percent":87.5,"mem_bytes":2147483648`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("ports_list %s does not contain %s", text, want)
+		}
+	}
+	var body struct {
+		Ports []ListEntry `json:"ports"`
+	}
+	if err := json.Unmarshal([]byte(text), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Ports[2].CPUPercent != nil || body.Ports[2].MemBytes != 1<<20 {
+		t.Errorf("first-scan entry = %+v; want memory and no cpu_percent", body.Ports[2])
+	}
+}
+
 func TestPortsListDescriptionNamesTheNewFields(t *testing.T) {
 	bridge := newFakeBridge(t)
 	session, _ := portsSession(t, bridge, nil)
@@ -255,7 +292,7 @@ func TestPortsListDescriptionNamesTheNewFields(t *testing.T) {
 		if tool.Name != "ports_list" {
 			continue
 		}
-		for _, must := range []string{"display_name", "image", "compose", "framework"} {
+		for _, must := range []string{"display_name", "image", "compose", "framework", "cpu_percent", "mem_bytes"} {
 			if !strings.Contains(tool.Description, must) {
 				t.Errorf("ports_list description does not mention %q: %q", must, tool.Description)
 			}
@@ -375,12 +412,15 @@ func TestPortsUnforwardSendsAllOrPorts(t *testing.T) {
 	}
 }
 
-func TestForwardsListShowsOwners(t *testing.T) {
+func TestForwardsListShowsOwnersAndHealth(t *testing.T) {
 	bridge := newFakeBridge(t)
 	session, _ := portsSession(t, bridge, nil)
 	text, isErr := callText(t, session, "forwards_list", map[string]any{})
 	if isErr || !strings.Contains(text, `"mine":true`) || !strings.Contains(text, `"owners":["claude-code"]`) {
 		t.Fatalf("forwards_list = %s (error %v)", text, isErr)
+	}
+	if !strings.Contains(text, `"health":{"state":"down","since":"2026-11-27T10:00:00Z","last_error":"connection closed by the server"}`) {
+		t.Fatalf("forwards_list has no health: %s", text)
 	}
 }
 
@@ -427,4 +467,28 @@ func containsInt(xs []int, v int) bool {
 		}
 	}
 	return false
+}
+
+func TestPortToolsGiveTheNamedAddress(t *testing.T) {
+	bridge := newFakeBridge(t)
+	session, _ := portsSession(t, bridge, nil)
+	text, isErr := callText(t, session, "ports_forward", map[string]any{
+		"reason": "site", "ports": []map[string]any{{"remote_port": 3000, "label": "site", "path": "/app"}},
+	})
+	if isErr || !strings.Contains(text, `"name":"site"`) || !strings.Contains(text, `"named_url":"http://site.m2.localhost:47080/app"`) {
+		t.Fatalf("ports_forward = %s", text)
+	}
+	text, isErr = callText(t, session, "forwards_list", map[string]any{})
+	if isErr || !strings.Contains(text, `"named_url":"http://web.m2.localhost:47080"`) {
+		t.Fatalf("forwards_list = %s", text)
+	}
+	tools, err := session.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools.Tools {
+		if (tool.Name == "ports_forward" || tool.Name == "forwards_list") && !strings.Contains(tool.Description, "named_url") {
+			t.Errorf("%s does not tell the agent about named_url: %s", tool.Name, tool.Description)
+		}
+	}
 }

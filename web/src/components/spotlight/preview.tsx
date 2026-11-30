@@ -5,7 +5,8 @@ import { ServiceBadges } from '@/components/ports/service-badges'
 import { Badge } from '@/components/ui/badge'
 import { closedReason, fmtDateTime, fmtDuration, fmtTime } from '@/lib/format'
 import { useI18n, type Translate } from '@/lib/i18n'
-import { serviceFacts } from '@/lib/service'
+import { rawUrl } from '@/lib/named'
+import { serviceFacts, usageParts } from '@/lib/service'
 import { MOD_KEY, type SpotAction, type SpotItem } from '@/lib/spotlight'
 import type { Forward } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -88,11 +89,14 @@ export function SpotlightPreview({
       body = (
         <Rows
           rows={[
-            [t('URL'), f.url + (f.path || ''), true],
+            [t('Named address'), f.named_url, true],
+            [t('Local address'), rawUrl(f), true],
             [t('State'), stateText(t, f)],
             [t('Origin'), f.origin === 'manual' ? t('You opened it') : t('An agent asked for it')],
             [t('Owners'), owners.join(', ')],
             [t('Uptime'), fmtDuration(t, f.uptime_seconds)],
+            [t('CPU'), usageParts(lang, d.info).cpu, true],
+            [t('Memory'), usageParts(lang, d.info).mem, true],
             ...serviceFacts(t, d.info),
             [t('Process'), d.info?.process],
             [t('Command line'), d.info?.cmdline, true],
@@ -113,6 +117,8 @@ export function SpotlightPreview({
       body = (
         <Rows
           rows={[
+            [t('CPU'), usageParts(lang, p).cpu, true],
+            [t('Memory'), usageParts(lang, p).mem, true],
             ...serviceFacts(t, p),
             [t('Process'), p.process || t('Unknown process')],
             [t('PID'), p.pid ? String(p.pid) : ''],
@@ -155,6 +161,34 @@ export function SpotlightPreview({
               </li>
             ))}
           </ul>
+        </div>
+      )
+      break
+    }
+    case 'preset': {
+      const p = d.preset
+      const openPorts = new Set(d.open)
+      const durations: Record<string, string> = { '1h': t('1 hour'), pin: t('Until I close it') }
+      head = (
+        <span className="text-xs text-muted-foreground">
+          {d.state === 'open' ? t('All ports open') : d.state === 'partial' ? t('{n} of {total} ports open', { n: d.open.length, total: p.entries.length }) : t('Closed')}
+        </span>
+      )
+      body = (
+        <div className="space-y-3 text-xs">
+          <ul className="space-y-1.5">
+            {p.entries.map((e) => (
+              <li key={e.remote_port} className="flex min-w-0 items-center gap-2">
+                <span
+                  className={cn('size-1.5 shrink-0 rounded-full', openPorts.has(e.remote_port) ? 'bg-emerald-500' : 'bg-muted-foreground/40')}
+                  aria-hidden="true"
+                />
+                <PortRoute remote={e.remote_port} local={e.local_port || e.remote_port} className="text-xs" />
+                {e.label && <span className="min-w-0 truncate text-muted-foreground">{e.label}</span>}
+              </li>
+            ))}
+          </ul>
+          <Rows rows={[[t('Keep the ports for'), durations[p.duration || ''] || t('This session')]]} />
         </div>
       )
       break

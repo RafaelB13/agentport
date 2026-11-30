@@ -36,8 +36,12 @@ type DetectedPort struct {
 	Project        string `json:"project,omitempty"`
 	ProjectDir     string `json:"project_dir,omitempty"`
 	Framework      string `json:"framework,omitempty"`
-	Forwarded      bool   `json:"forwarded"`
-	LocalPort      int    `json:"local_port,omitempty"`
+	// CPUPercent and MemBytes are what the owner uses on the server: its CPU
+	// share since the server's previous scan and its resident memory.
+	CPUPercent *float64 `json:"cpu_percent,omitempty"`
+	MemBytes   int64    `json:"mem_bytes,omitempty"`
+	Forwarded  bool     `json:"forwarded"`
+	LocalPort  int      `json:"local_port,omitempty"`
 }
 
 // Detector lists the server's listening ports. refresh asks for a scan that

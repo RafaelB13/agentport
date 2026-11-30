@@ -10,7 +10,9 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Globe,
   History,
+  Layers,
   Info,
   Keyboard,
   Languages,
@@ -31,6 +33,7 @@ import {
   Server,
   ShieldCheck,
   SlidersHorizontal,
+  Square,
   SquareTerminal,
   Sun,
   Moon,
@@ -42,14 +45,17 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { toast } from 'sonner'
+import { copyText } from '@/lib/clipboard'
 import { useDialogs } from '@/lib/dialogs'
 import { closedReason, fmtDateTime, fmtTime } from '@/lib/format'
 import { LANG_NAMES, useI18n, type Translate } from '@/lib/i18n'
 import { LANGS } from '@/lib/language.js'
 import { ISSUES_URL, PROJECT_LABEL, PROJECT_URL } from '@/lib/links'
+import { namedExample, openUrl, rawUrl } from '@/lib/named'
 import { usePanel } from '@/lib/panel'
 import { usePolicy } from '@/lib/policy'
+import { usePresets } from '@/lib/presets'
+import { useConfirmDeletePreset } from '@/components/presets/use-confirm-delete'
 import { isContainer, serviceName, serviceSearchFields } from '@/lib/service'
 import { canRestart } from '@/lib/service-api'
 import { restartLabel, useService } from '@/lib/service-context'
@@ -72,14 +78,6 @@ export function openInNewTab(href: string) {
   window.open(href, '_blank', 'noopener,noreferrer')
 }
 
-async function copyText(t: Translate, text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.success(t('Copied'))
-  } catch {
-    toast.error(t('Could not copy'))
-  }
-}
 
 const ACTIVITY_TONE: Record<string, Tone> = { ok: 'emerald', ask: 'amber', no: 'red', info: 'sky' }
 
@@ -100,6 +98,8 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
   const theme = useTheme()
   const { policy, setPolicy } = usePolicy()
   const service = useService()
+  const presets = usePresets()
+  const confirmDeletePreset = useConfirmDeletePreset()
   const { onTab, openTerminal, startRename, setQuery, close, stop } = handlers
 
   return useMemo(() => {
@@ -121,19 +121,36 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
       const port = f.remote_port
       const info = panel.portInfo.get(port)
       const name = f.label || serviceName(info) || t('No name')
-      const href = f.url + (f.path || '')
+      const href = openUrl(f)
+      const local = rawUrl(f)
       const owners = (f.owners || []).filter((o) => o !== 'user')
       const actions: SpotAction[] = [
         { id: 'open', label: t('Open in a new tab'), icon: ExternalLink, href, run: () => openInNewTab(href) },
         { id: 'copy', label: t('Copy URL'), icon: Copy, run: () => copyText(t, href) },
+        ...(f.named_url ? [{ id: 'copy-local', label: t('Copy local address'), icon: Copy, run: () => copyText(t, local) }] : []),
         { id: 'pin', label: f.pinned ? t('Unpin') : t('Pin'), icon: f.pinned ? PinOff : Pin, run: () => panel.togglePin(f) },
+        {
+          id: 'mute',
+          label: f.muted ? t('Unmute alerts') : t('Mute alerts'),
+          icon: f.muted ? Bell : BellOff,
+          run: () => panel.toggleMute(f),
+        },
         { id: 'rename', label: t('Rename :{port}', { port }), icon: TextCursorInput, keepOpen: true, run: () => startRename(f) },
         {
           id: 'edit',
           label: t('Edit'),
           icon: Pencil,
           away: true,
-          run: () => dialogs.editPort({ mode: 'edit', remote: port, local: f.local_port, label: f.label || '', path: f.path || '' }),
+          run: () =>
+            dialogs.editPort({
+              mode: 'edit',
+              remote: port,
+              local: f.local_port,
+              label: f.label || '',
+              path: f.path || '',
+              name: f.name,
+              customName: f.custom_name,
+            }),
         },
         ...serviceActions(port),
         {
@@ -162,10 +179,51 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
         icon: ArrowLeftRight,
         tone: f.state === 'active' ? 'emerald' : 'brand',
         meta: ':' + port,
-        fields: [name, ':' + port, href, 'localhost:' + f.local_port, ...owners, f.group || '', f.path || '', ...serviceSearchFields(info)],
+        fields: [
+          name,
+          ':' + port,
+          href,
+          f.name || '',
+          local,
+          'localhost:' + f.local_port,
+          ...owners,
+          f.group || '',
+          f.path || '',
+          ...serviceSearchFields(info),
+        ],
         port,
         actions,
         data: { kind: 'port', forward: f, info },
+      })
+    }
+
+    // Presets: Enter opens one, or closes it when all its ports are open;
+    // Cmd+Enter edits it.
+    for (const preset of presets.presets) {
+      const { open, state } = presets.statusOf(preset)
+      const ports = preset.entries.map((e) => ':' + e.remote_port)
+      const actions: SpotAction[] = [
+        state === 'open'
+          ? { id: 'close', label: t('Close preset'), icon: Square, run: () => presets.close(preset) }
+          : { id: 'open', label: state === 'partial' ? t('Open the rest') : t('Open preset'), icon: Play, run: () => presets.open(preset) },
+        { id: 'edit', label: t('Edit preset'), icon: Pencil, away: true, run: () => dialogs.editPreset({ preset }) },
+        { id: 'delete', label: t('Delete preset'), icon: Trash2, destructive: true, away: true, run: () => confirmDeletePreset(preset) },
+      ]
+      if (state === 'partial') {
+        actions.splice(2, 0, { id: 'close', label: t('Close preset'), icon: Square, run: () => presets.close(preset) })
+      }
+      items.push({
+        id: 'preset:' + preset.name,
+        group: 'presets',
+        title: preset.name,
+        subtitle: ports.join(' · '),
+        monoSubtitle: true,
+        icon: Layers,
+        tone: state === 'closed' ? 'sky' : 'emerald',
+        meta: open.length + '/' + preset.entries.length,
+        fields: [preset.name, t('Preset'), ...ports, ...preset.entries.map((e) => e.label || '')],
+        actions,
+        data: { kind: 'preset', preset, open, state },
       })
     }
 
@@ -283,6 +341,7 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
                 local: c.local_port,
                 label: c.label || '',
                 path: c.path || '',
+                customName: c.name,
                 closed: c,
               }),
           },
@@ -426,6 +485,18 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
       () => panel.saveSettings({ notify: !notify }),
       { subtitle: t('Notifications'), meta: notify ? t('On') : t('Off') },
     )
+    const namedOn = panel.settings.named_addresses
+    command(
+      'named',
+      t('Named addresses'),
+      Globe,
+      'zinc',
+      t('Each open port gets an address like {example}, served by a local proxy on this machine.', {
+        example: namedExample(panel.status?.named),
+      }),
+      () => dialogs.openNamed(),
+      { away: true, meta: namedOn ? t('On') : t('Off'), fields: ['localhost', 'proxy', 'hosts', 'dns'] },
+    )
     const autoOpen = panel.settings.auto_open
     command(
       'autoopen',
@@ -516,5 +587,5 @@ export function useSpotlightItems(handlers: ItemHandlers): SpotItem[] {
       })
 
     return items
-  }, [t, lang, setLang, panel, dialogs, service, theme, policy, setPolicy, onTab, openTerminal, startRename, setQuery, close, stop])
+  }, [t, lang, setLang, panel, dialogs, presets, confirmDeletePreset, service, theme, policy, setPolicy, onTab, openTerminal, startRename, setQuery, close, stop])
 }

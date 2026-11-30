@@ -10,11 +10,13 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/rafaelb13/agentport/internal/forward"
 	"github.com/rafaelb13/agentport/internal/hostport"
+	"github.com/rafaelb13/agentport/internal/namedurl"
 	"github.com/rafaelb13/agentport/internal/portsproto"
 )
 
@@ -75,6 +77,20 @@ type Options struct {
 	// StopOwner stops the process or service that holds a busy local port. Nil
 	// means hostport.Stop; tests inject a fake.
 	StopOwner func(ctx context.Context, o *hostport.Owner) error
+	// NameHint gives the display and process names of a remote port, for the
+	// named address of a forward without a usable label. It runs under the
+	// Store's lock, so it must be quick and must not call the Store.
+	NameHint func(remote int) NameHint
+	// NamedURL builds the named address of a forward from its name and path, or
+	// returns "" when named addresses are off. Nil means no named URLs.
+	NamedURL func(name, path string) string
+}
+
+// NameHint is what the Companion knows about the process behind a remote port.
+// Display is a friendly name, such as a container's; Process is the program.
+type NameHint struct {
+	Display string
+	Process string
 }
 
 // Record is the persisted shape of one forward.
@@ -86,8 +102,13 @@ type Record struct {
 	Group      string    `json:"group,omitempty"`
 	Origin     string    `json:"origin"`
 	Pinned     bool      `json:"pinned"`
+	Muted      bool      `json:"muted,omitempty"`
 	ExpiresAt  time.Time `json:"expires_at,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
+	// Name is the named-address name the user chose; AssignedName is the name the
+	// forward has (Name, or one made from its label), kept so names stay stable.
+	Name         string `json:"name,omitempty"`
+	AssignedName string `json:"assigned_name,omitempty"`
 }
 
 // Approval is the user's decision on a pending request.
@@ -109,6 +130,7 @@ type ClosedForward struct {
 	LocalPort  int       `json:"local_port"`
 	Label      string    `json:"label,omitempty"`
 	Path       string    `json:"path,omitempty"`
+	Name       string    `json:"name,omitempty"`
 	Reason     string    `json:"reason"`
 	ClosedAt   time.Time `json:"closed_at"`
 }
@@ -156,6 +178,13 @@ type entry struct {
 	endedAt time.Time
 	// reserved marks a forward restored from disk that is not yet in the forwarder.
 	reserved bool
+	// customName is the name the user chose; assigned is the name the forward
+	// has now (see assignNamesLocked).
+	customName, assigned string
+	// muted silences the down/up notifications; health is the monitor's last
+	// verdict (nil before the first one).
+	muted  bool
+	health *portsproto.ForwardHealth
 }
 
 type pendingItem struct {
@@ -343,7 +372,7 @@ func (s *Store) Request(ctx context.Context, sessionID string, in portsproto.For
 		if f := s.forwards[p.RemotePort]; f != nil {
 			f.owners[sessionID] = true
 			f.endedAt = time.Time{}
-			results[p.RemotePort] = activeResult(f)
+			results[p.RemotePort] = s.activeResultLocked(f)
 			continue
 		}
 		items = append(items, pendingItem{remote: p.RemotePort, label: p.Label, path: p.Path})
@@ -437,7 +466,7 @@ func (s *Store) Approve(ctx context.Context, requestID string, a Approval) ([]po
 		if f := s.forwards[it.remote]; f != nil {
 			f.owners[req.session] = true
 			f.endedAt = time.Time{}
-			req.outcomes[it.remote] = activeResult(f)
+			req.outcomes[it.remote] = s.activeResultLocked(f)
 			continue
 		}
 		if s.activeCountLocked() >= s.opts.MaxForwards {
@@ -458,7 +487,7 @@ func (s *Store) Approve(ctx context.Context, requestID string, a Approval) ([]po
 		if a.Duration == DurationHour {
 			f.expiresAt = now.Add(time.Hour)
 		}
-		res := activeResult(f)
+		res := s.activeResultLocked(f)
 		res.Message = msg
 		req.outcomes[it.remote] = res
 		s.logLocked(ActivityOK, fmt.Sprintf("Opened :%d for %s → localhost:%d", it.remote, agentName(s.sessions[req.session]), f.local))
@@ -604,6 +633,7 @@ func (s *Store) ForwardsOf(sessionID string) ([]portsproto.ForwardInfo, error) {
 
 // forwardsLocked lists the forwards from the point of view of sessionID; callers hold s.mu.
 func (s *Store) forwardsLocked(sessionID string) []portsproto.ForwardInfo {
+	s.assignNamesLocked()
 	remotes := make([]int, 0, len(s.forwards))
 	for remote := range s.forwards {
 		remotes = append(remotes, remote)
@@ -652,10 +682,20 @@ func (s *Store) Restore(records []Record) {
 		}
 		s.forwards[r.RemotePort] = &entry{
 			remote: r.RemotePort, local: r.LocalPort, label: r.Label, path: r.Path, group: r.Group,
-			origin: r.Origin, owners: map[string]bool{}, pinned: r.Pinned, expiresAt: r.ExpiresAt,
+			origin: r.Origin, owners: map[string]bool{}, pinned: r.Pinned, muted: r.Muted, expiresAt: r.ExpiresAt,
 			createdAt: r.CreatedAt, endedAt: now, reserved: true,
+			customName: restoredName(r.Name), assigned: restoredName(r.AssignedName),
 		}
 	}
+	s.assignNamesLocked()
+}
+
+// restoredName keeps a persisted name only when it is still a valid name.
+func restoredName(name string) string {
+	if namedurl.ValidateName(name) != nil {
+		return ""
+	}
+	return name
 }
 
 // Resume opens every reserved forward in the forwarder, once the tunnel is up.
@@ -729,7 +769,7 @@ func (s *Store) closeLocked(f *entry, reason string, now time.Time) error {
 		return err
 	}
 	delete(s.forwards, f.remote)
-	s.closed = append(s.closed, ClosedForward{RemotePort: f.remote, LocalPort: f.local, Label: f.label, Path: f.path, Reason: reason, ClosedAt: now})
+	s.closed = append(s.closed, ClosedForward{RemotePort: f.remote, LocalPort: f.local, Label: f.label, Path: f.path, Name: f.customName, Reason: reason, ClosedAt: now})
 	return nil
 }
 
@@ -844,11 +884,21 @@ func (s *Store) infoLocked(f *entry, viewer string) portsproto.ForwardInfo {
 		state = "session_ended"
 	}
 	now := s.opts.Now()
+	if f.assigned == "" {
+		s.assignNamesLocked()
+	}
+	var health *portsproto.ForwardHealth
+	if f.health != nil {
+		copied := *f.health
+		health = &copied
+	}
 	return portsproto.ForwardInfo{
 		RemotePort: f.remote, LocalPort: f.local, URL: portsproto.URL(f.local, f.path),
+		Name: f.assigned, CustomName: f.customName, NamedURL: s.namedURLLocked(f),
 		Label: f.label, Path: f.path, Group: f.group, Origin: f.origin, State: state,
 		Owners: s.ownerNamesLocked(f), Mine: viewer != "" && f.owners[viewer], Pinned: f.pinned,
 		CreatedAt: f.createdAt, UptimeSeconds: int64(now.Sub(f.createdAt) / time.Second),
+		Muted: f.muted, Health: health,
 	}
 }
 
@@ -856,13 +906,15 @@ func (s *Store) snapshotLocked() []Record {
 	out := []Record{}
 	for _, f := range s.forwards {
 		out = append(out, Record{RemotePort: f.remote, LocalPort: f.local, Label: f.label, Path: f.path,
-			Group: f.group, Origin: f.origin, Pinned: f.pinned, ExpiresAt: f.expiresAt, CreatedAt: f.createdAt})
+			Group: f.group, Origin: f.origin, Pinned: f.pinned, Muted: f.muted, ExpiresAt: f.expiresAt, CreatedAt: f.createdAt,
+			Name: f.customName, AssignedName: f.assigned})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].RemotePort < out[j].RemotePort })
 	return out
 }
 
 func (s *Store) saveLocked() {
+	s.assignNamesLocked()
 	s.version++
 	if s.opts.Save == nil {
 		return
@@ -878,8 +930,74 @@ func (s *Store) onError(err error) {
 	}
 }
 
-func activeResult(f *entry) portsproto.PortResult {
-	return portsproto.PortResult{RemotePort: f.remote, State: portsproto.StateActive, LocalPort: f.local, URL: portsproto.URL(f.local, f.path)}
+func (s *Store) activeResultLocked(f *entry) portsproto.PortResult {
+	if f.assigned == "" {
+		s.assignNamesLocked()
+	}
+	return portsproto.PortResult{RemotePort: f.remote, State: portsproto.StateActive, LocalPort: f.local,
+		URL: portsproto.URL(f.local, f.path), Name: f.assigned, NamedURL: s.namedURLLocked(f)}
+}
+
+// namedURLLocked is the named address of f, or "" without the NamedURL hook.
+func (s *Store) namedURLLocked(f *entry) string {
+	if s.opts.NamedURL == nil || f.assigned == "" {
+		return ""
+	}
+	return s.opts.NamedURL(f.assigned, f.path)
+}
+
+// assignNamesLocked gives every forward its named-address name. Older forwards
+// come first, so a new forward never takes the name of one already open, and
+// each keeps the name it had while its label stays the same (see
+// namedurl.Assign). The label is the first source; without a usable one, the
+// NameHint hook gives a display or process name.
+func (s *Store) assignNamesLocked() {
+	entries := make([]*entry, 0, len(s.forwards))
+	for _, f := range s.forwards {
+		entries = append(entries, f)
+	}
+	sort.Slice(entries, func(i, j int) bool {
+		if !entries[i].createdAt.Equal(entries[j].createdAt) {
+			return entries[i].createdAt.Before(entries[j].createdAt)
+		}
+		return entries[i].remote < entries[j].remote
+	})
+	candidates := make([]namedurl.Candidate, 0, len(entries))
+	for _, f := range entries {
+		candidate := namedurl.Candidate{Remote: f.remote, Custom: f.customName, Label: f.label, Previous: f.assigned}
+		if f.customName == "" && namedurl.Slug(f.label) == "" && s.opts.NameHint != nil {
+			hint := s.opts.NameHint(f.remote)
+			candidate.Display, candidate.Process = hint.Display, hint.Process
+		}
+		candidates = append(candidates, candidate)
+	}
+	names := namedurl.Assign(candidates)
+	for _, f := range entries {
+		f.assigned = names[f.remote]
+	}
+}
+
+// nameUsedLocked reports which other forward uses name, or 0.
+func (s *Store) nameUsedLocked(name string, except int) int {
+	for remote, f := range s.forwards {
+		if remote != except && (f.assigned == name || f.customName == name) {
+			return remote
+		}
+	}
+	return 0
+}
+
+// normalizeName trims and lowercases a name the user typed and checks it. An
+// empty name means "use the automatic name".
+func normalizeName(name string) (string, error) {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == "" {
+		return "", nil
+	}
+	if err := namedurl.ValidateName(name); err != nil {
+		return "", &InvalidError{err}
+	}
+	return name, nil
 }
 
 func itemPorts(items []pendingItem) []portsproto.PortRequest {

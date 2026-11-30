@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Activity, CircleCheck, CircleX } from 'lucide-react'
+import { Activity, Bell, BellOff, CircleCheck, CircleX } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { errorText } from '@/lib/api'
 import { fmtDateTime, fmtDuration } from '@/lib/format'
-import { useI18n } from '@/lib/i18n'
+import { useI18n, type Translate } from '@/lib/i18n'
 import { usePanel } from '@/lib/panel'
-import { serviceFacts } from '@/lib/service'
+import { serviceFacts, usageParts } from '@/lib/service'
 import type { DetectedPort, Forward, LocalHealth } from '@/lib/types'
 import { ServiceActions } from '@/components/service/service-actions'
 import { DetailList } from './common'
@@ -13,7 +14,11 @@ import { DetailList } from './common'
 // the raw process and command line, then the container and project facts
 // the server found, and (unless actions is false) the logs and restart buttons.
 export function ProcessDetails({ info, actions = true }: { info: DetectedPort; actions?: boolean }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const usage = usageParts(lang, info)
+  const usageItems: [string, string][] = []
+  if (usage.cpu) usageItems.push([t('CPU'), usage.cpu])
+  if (usage.mem) usageItems.push([t('Memory'), usage.mem])
   return (
     <div className="space-y-3">
     <DetailList
@@ -25,6 +30,7 @@ export function ProcessDetails({ info, actions = true }: { info: DetectedPort; a
         [t('Command line'), info.cmdline || '-'],
         [t('Working directory'), info.cwd || '-'],
         ...serviceFacts(t, info).map(([label, value]): [string, string] => [label, value]),
+        ...usageItems,
       ]}
     />
     {actions && <ServiceActions port={info.port} />}
@@ -32,9 +38,18 @@ export function ProcessDetails({ info, actions = true }: { info: DetectedPort; a
   )
 }
 
+// serviceHealth says what the Companion's monitor last saw behind the port.
+function serviceHealth(t: Translate, f: Forward): string {
+  const h = f.health
+  if (!h || h.state === 'unknown') return t('Not checked yet')
+  const time = fmtDuration(t, (Date.now() - Date.parse(h.since)) / 1000)
+  if (h.state === 'up') return t('Answering for {time}', { time })
+  return t('Down for {time}', { time }) + (h.last_error ? ' — ' + h.last_error : '')
+}
+
 export function ForwardDetails({ forward: f }: { forward: Forward }) {
   const { t, lang } = useI18n()
-  const { portInfo } = usePanel()
+  const { portInfo, toggleMute } = usePanel()
   const owners = (f.owners || []).length ? (f.owners || []).join(', ') : t('nobody (the port is kept by you)')
   const info = portInfo.get(f.remote_port)
   return (
@@ -42,14 +57,20 @@ export function ForwardDetails({ forward: f }: { forward: Forward }) {
       <DetailList
         items={[
           [t('Remote port'), ':' + f.remote_port],
+          [t('Named address'), f.named_url || (f.name ? t('Off') : '-')],
           [t('Local address'), 'localhost:' + f.local_port],
           [t('Started'), fmtDateTime(lang, f.created_at)],
           [t('Uptime'), fmtDuration(t, f.uptime_seconds)],
           [t('Owners'), owners],
           [t('Origin'), f.origin === 'manual' ? t('You opened it') : t('An agent asked for it')],
           [t('State'), f.state],
+          [t('Service'), serviceHealth(t, f)],
         ]}
       />
+      <Button variant="outline" size="sm" className="h-7 gap-1.5 px-2 text-xs" aria-pressed={!!f.muted} onClick={() => void toggleMute(f)}>
+        {f.muted ? <Bell /> : <BellOff />}
+        {f.muted ? t('Unmute alerts') : t('Mute alerts')}
+      </Button>
       {info ? (
         <ProcessDetails info={info} actions={false} />
       ) : (

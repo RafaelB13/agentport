@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, Inbox } from 'lucide-react'
+import { ChevronRight, Inbox, Layers } from 'lucide-react'
+import { PresetsBar } from '@/components/presets/presets-bar'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -8,6 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDialogs } from '@/lib/dialogs'
 import { useI18n } from '@/lib/i18n'
 import { sessionNames, usePanel } from '@/lib/panel'
+import { entryOf, suggestPresetName } from '@/lib/presets'
 import type { Forward } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { EmptyState, ListCard } from './common'
@@ -105,6 +107,11 @@ export function OpenPorts() {
     })
   }
 
+  // saveAsPreset opens the preset dialog filled with these open ports.
+  function saveAsPreset(items: Forward[], name: string) {
+    dialogs.editPreset({ name: suggestPresetName(name), entries: items.map(entryOf) })
+  }
+
   function row(f: Forward) {
     return (
       <ForwardRow
@@ -123,7 +130,15 @@ export function OpenPorts() {
         onStartRename={() => setRenaming(f.remote_port)}
         onEndRename={() => setRenaming(null)}
         onEdit={() =>
-          dialogs.editPort({ mode: 'edit', remote: f.remote_port, local: f.local_port, label: f.label || '', path: f.path || '' })
+          dialogs.editPort({
+            mode: 'edit',
+            remote: f.remote_port,
+            local: f.local_port,
+            label: f.label || '',
+            path: f.path || '',
+            name: f.name,
+            customName: f.custom_name,
+          })
         }
         onClose={() => confirmClose([f.remote_port], t('Close :{port}?', { port: f.remote_port }), f)}
       />
@@ -132,11 +147,14 @@ export function OpenPorts() {
 
   if (!panel.forwards.length) {
     return (
-      <ListCard>
-        <EmptyState icon={<Inbox />}>
-          {panel.offline ? t('The Companion is not answering.') : t('No ports open. The agent asks for a port, or you open one with /.')}
-        </EmptyState>
-      </ListCard>
+      <div className="flex h-full min-h-0 flex-col gap-2.5">
+        <PresetsBar />
+        <ListCard>
+          <EmptyState icon={<Inbox />}>
+            {panel.offline ? t('The Companion is not answering.') : t('No ports open. The agent asks for a port, or you open one with /.')}
+          </EmptyState>
+        </ListCard>
+      </div>
     )
   }
 
@@ -152,6 +170,8 @@ export function OpenPorts() {
   const someVisibleSelected = visiblePorts.some((port) => selected.has(port))
 
   return (
+    <div className="flex h-full min-h-0 flex-col gap-2.5">
+    <PresetsBar />
     <ListCard>
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2 sm:px-4">
         <Checkbox
@@ -218,6 +238,15 @@ export function OpenPorts() {
                 {t('Clear')}
               </Button>
               <Button
+                variant="outline"
+                size="sm"
+                className="h-8"
+                onClick={() => saveAsPreset(rows.filter((f) => selected.has(f.remote_port)), '')}
+              >
+                <Layers />
+                {t('Save as preset')}
+              </Button>
+              <Button
                 variant="destructive"
                 size="sm"
                 className="h-8"
@@ -282,7 +311,16 @@ export function OpenPorts() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="ml-auto h-7 shrink-0 px-2 text-[13px] text-muted-foreground hover:text-destructive"
+                      className="ml-auto h-7 shrink-0 px-2 text-[13px] text-muted-foreground"
+                      onClick={() => saveAsPreset(items, groupBy === 'group' && items[0]?.group ? items[0].group : '')}
+                    >
+                      <Layers />
+                      <span className="max-sm:sr-only">{t('Save as preset')}</span>
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 shrink-0 px-2 text-[13px] text-muted-foreground hover:text-destructive"
                       onClick={() => confirmClose(items.map((f) => f.remote_port), t('Close group {name}?', { name: key }))}
                     >
                       {t('Close group')}
@@ -294,5 +332,6 @@ export function OpenPorts() {
             })}
       </ScrollArea>
     </ListCard>
+    </div>
   )
 }

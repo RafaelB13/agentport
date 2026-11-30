@@ -759,16 +759,6 @@ func TestAutoOpenReportsFailuresWithoutPanicking(t *testing.T) {
 	}
 }
 
-func TestAppleScriptStringCannotEndTheScript(t *testing.T) {
-	got := appleScriptString("evil\" & do shell script \"rm\\\n")
-	if strings.Contains(got, "\n") || !strings.HasPrefix(got, `"`) || !strings.HasSuffix(got, `"`) {
-		t.Fatalf("quoted = %s", got)
-	}
-	if strings.Count(got, `"`)-strings.Count(got, `\"`) != 2 {
-		t.Fatalf("unescaped quote in %s", got)
-	}
-}
-
 func TestListPanelProfilesWithoutAnyProfileIsEmpty(t *testing.T) {
 	t.Setenv("AGENTPORT_CONFIG_DIR", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())

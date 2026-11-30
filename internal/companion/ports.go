@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/rafaelb13/agentport/internal/forward"
+	"github.com/rafaelb13/agentport/internal/monitor"
 	"github.com/rafaelb13/agentport/internal/paths"
 	"github.com/rafaelb13/agentport/internal/ports"
 )
@@ -41,14 +42,30 @@ func ControlPath(profile string) (string, error) {
 // the forwarder that talks to the tunnel's ControlMaster, and the persisted file.
 type PortManager struct {
 	Store       *ports.Store
+	Presets     *ports.PresetStore
 	Handler     http.Handler
 	ControlPath string
 	stateFile   string
 }
 
+// PortManagerOptions configures NewPortManagerWith.
+type PortManagerOptions struct {
+	OnError func(error)
+	// NamedURL builds a forward's named address (NamedAddresses.URL). Nil
+	// leaves forwards without named URLs.
+	NamedURL func(name, path string) string
+}
+
 // NewPortManager builds the port layer for profile. Forwards persisted by an
 // earlier run are restored as reserved; they open once a tunnel is up.
 func NewPortManager(profile Profile, onError func(error)) (*PortManager, error) {
+	return NewPortManagerWith(profile, PortManagerOptions{OnError: onError})
+}
+
+// NewPortManagerWith is NewPortManager with named addresses: forwards without a
+// label are named after the process the last server scan saw on their port.
+func NewPortManagerWith(profile Profile, options PortManagerOptions) (*PortManager, error) {
+	onError := options.OnError
 	if err := profile.Validate(); err != nil {
 		return nil, err
 	}
@@ -67,6 +84,9 @@ func NewPortManager(profile Profile, onError func(error)) (*PortManager, error) 
 	} else {
 		fwd = forward.NewPerProcess("ssh", profile.Destination, nil)
 	}
+	detector := &RemoteDetector{Destination: profile.Destination, ControlPath: controlPath, ExcludePorts: []int{profile.RemotePort},
+		// A container or project name names a forward without a label before the bare process name does.
+		DisplayName: func(p ports.DetectedPort) string { return p.DisplayName }}
 	store, err := ports.NewStore(ports.Options{
 		Profile:   profile.Name,
 		Forwarder: fwd,
@@ -74,7 +94,9 @@ func NewPortManager(profile Profile, onError func(error)) (*PortManager, error) 
 		Save: func(records []ports.Record) error {
 			return writePrivateJSON(stateFile, profile.Name+".ports-", records)
 		},
-		OnError: onError,
+		OnError:  onError,
+		NameHint: detector.Hint,
+		NamedURL: options.NamedURL,
 	})
 	if err != nil {
 		return nil, err
@@ -86,8 +108,16 @@ func NewPortManager(profile Profile, onError func(error)) (*PortManager, error) 
 		}
 	}
 	store.Restore(records)
-	detector := &RemoteDetector{Destination: profile.Destination, ControlPath: controlPath, ExcludePorts: []int{profile.RemotePort}}
-	return &PortManager{Store: store, Handler: ports.NewHandlerWithDetector(store, detector), ControlPath: controlPath, stateFile: stateFile}, nil
+	presetFile, err := PresetsPath(profile.Name)
+	if err != nil {
+		return nil, err
+	}
+	presets, err := ports.NewPresetStore(presetFile, nil)
+	if err != nil && onError != nil {
+		onError(fmt.Errorf("presets: %w", err))
+	}
+	handler := ports.NewHandlerWithOptions(ports.HandlerOptions{Store: store, Detector: detector, Presets: presets})
+	return &PortManager{Store: store, Presets: presets, Handler: handler, ControlPath: controlPath, stateFile: stateFile}, nil
 }
 
 // Start runs the time-based rules until ctx ends.
@@ -155,6 +185,20 @@ func portStatePath(profile string) (string, error) {
 	return filepath.Join(dir, profile+".json"), nil
 }
 
+// PresetsPath is the file of a profile's saved port presets, next to its port
+// state: <cache>/agentport/ports/<profile>.presets.json. Profile names have no
+// dot, so it never collides with another profile's state file.
+func PresetsPath(profile string) (string, error) {
+	if !validProfileName(profile) {
+		return "", errors.New("companion profile name must be a simple filename")
+	}
+	dir, err := paths.Dir("ports")
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, profile+".presets.json"), nil
+}
+
 func loadPortRecords(path string) ([]ports.Record, error) {
 	payload, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -168,4 +212,18 @@ func loadPortRecords(path string) ([]ports.Record, error) {
 		return nil, err
 	}
 	return records, nil
+}
+
+// MonitorTargets lists the forwards the health monitor checks: every one that
+// is open in the forwarder, so not those still waiting for the tunnel.
+func (m *PortManager) MonitorTargets() []monitor.Target {
+	forwards := m.Store.Forwards("")
+	out := make([]monitor.Target, 0, len(forwards))
+	for _, f := range forwards {
+		if f.State == "reserved" {
+			continue
+		}
+		out = append(out, monitor.Target{Remote: f.RemotePort, Local: f.LocalPort, Label: f.Label, Muted: f.Muted})
+	}
+	return out
 }

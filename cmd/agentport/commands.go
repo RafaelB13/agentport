@@ -235,6 +235,16 @@ default), 1h, or pin (kept until you close it).`),
 			details: i18n.T(`Lists the forwarded ports of a server, with the local port, state, origin and owners.`),
 		},
 		{
+			name: "hosts", group: groupCompanion, run: runHosts,
+			summary: i18n.T("Print optional /etc/hosts lines for the named addresses"),
+			usage:   []string{"agentport hosts"},
+			details: i18n.T(`Prints /etc/hosts lines that map every current named address
+(http://<name>.<profile>.localhost) to 127.0.0.1 and ::1. Chrome, Firefox, curl and
+macOS resolve *.localhost on their own, so this is only for a program whose resolver
+does not. agentport never edits /etc/hosts: add the lines yourself (it needs sudo)
+and run the command again when names change.`),
+		},
+		{
 			name: "forward", group: groupCompanion, run: runForward,
 			summary: i18n.T("Open server ports on this machine, without an agent"),
 			usage:   []string{"agentport forward <remote-port>[:<local-port>] [more ports...] [--profile NAME] [--label TEXT] [--path /x] [--duration session|1h|pin] [--open] [--json]"},
@@ -247,6 +257,30 @@ port is busy, another free one is used and the output says which.
   --path /x      path added to the URL
   --duration     session (the default), 1h, or pin (kept until you close it)
   --open         open the URL in the browser
+  --json         print JSON`),
+		},
+		{
+			name: "preset", aliases: []string{"presets"}, group: groupCompanion, run: runPreset,
+			summary: i18n.T("Save groups of ports and open or close them together"),
+			usage: []string{
+				"agentport preset list [--profile NAME] [--json]",
+				"agentport preset open|close|delete <name> [--profile NAME] [--json]",
+				"agentport preset save <name> <remote-port>[:<local-port>]... [--duration session|1h|pin] [--profile NAME] [--json]",
+				"agentport preset save <name> --from-group <group> [--duration session|1h|pin] [--profile NAME] [--json]",
+			},
+			details: i18n.T(`A preset is a saved, named group of ports, such as "shop = 3002 + 5432 + 6379",
+kept per profile. Opening it opens every port as "Open port" does; ports that are
+already open are skipped, and a busy local port gets another free one (the output
+says which). The forwards opened get the preset's name as their group, and closing
+the preset closes the forwards of that group.
+
+  list           the presets, with how many of their ports are open
+  open NAME      open every port of the preset
+  close NAME     close the forwards of the preset's group
+  save NAME      create or replace a preset from ports (5432:15432 sets the local
+                 port) or, with --from-group, from the ports open in that group
+  delete NAME    delete the preset (open ports stay open)
+  --duration     session (the default), 1h, or pin, for the ports the preset opens
   --json         print JSON`),
 		},
 		{

@@ -51,7 +51,7 @@ func TestRemoteDetectorKeepsTheServersNames(t *testing.T) {
 	run := &scripted{out: `{"ports":[
  {"port":15432,"bind":"0.0.0.0","display_name":"db (shop)","pid":900,"process":"docker-proxy","container":"shop-db-1",
   "container_id":"8dfafdbc3a40","image":"postgres:16","container_port":"5432/tcp","compose_project":"shop",
-  "compose_service":"db","compose_dir":"/home/dev/shop","engine":"docker","framework":"PostgreSQL"},
+  "compose_service":"db","compose_dir":"/home/dev/shop","engine":"docker","framework":"PostgreSQL","cpu_percent":0,"mem_bytes":52428800},
  {"port":3000,"bind":"127.0.0.1","display_name":"site · Next.js","pid":41,"process":"node","cwd":"/home/dev/site/.next",
   "project":"site","project_dir":"/home/dev/site","framework":"Next.js"}
 ]}`}
@@ -66,8 +66,12 @@ func TestRemoteDetectorKeepsTheServersNames(t *testing.T) {
 	}
 	if db.DisplayName != "db (shop)" || db.Container != "shop-db-1" || db.ContainerID != "8dfafdbc3a40" || db.Image != "postgres:16" ||
 		db.ContainerPort != "5432/tcp" || db.ComposeProject != "shop" || db.ComposeService != "db" ||
-		db.ComposeDir != "/home/dev/shop" || db.Engine != "docker" || db.Framework != "PostgreSQL" {
+		db.ComposeDir != "/home/dev/shop" || db.Engine != "docker" || db.Framework != "PostgreSQL" ||
+		db.CPUPercent == nil || *db.CPUPercent != 0 || db.MemBytes != 52428800 {
 		t.Errorf("db = %+v", db)
+	}
+	if site.CPUPercent != nil || site.MemBytes != 0 {
+		t.Errorf("a port the server could not measure got %v, %d", site.CPUPercent, site.MemBytes)
 	}
 
 	// An older server sends none of these: the ports still list, unnamed.

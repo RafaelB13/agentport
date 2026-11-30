@@ -107,8 +107,13 @@ type PortResult struct {
 	State      string `json:"state"`
 	LocalPort  int    `json:"local_port,omitempty"`
 	URL        string `json:"url,omitempty"`
-	RequestID  string `json:"request_id,omitempty"`
-	Message    string `json:"message,omitempty"`
+	// Name and NamedURL are the forward's named local address, such as
+	// http://site.vortx.localhost:47080, served by the Companion's local proxy.
+	// NamedURL is empty when named addresses are off or the proxy is not running.
+	Name      string `json:"name,omitempty"`
+	NamedURL  string `json:"named_url,omitempty"`
+	RequestID string `json:"request_id,omitempty"`
+	Message   string `json:"message,omitempty"`
 }
 
 // ForwardResponse is returned by a forward request, after a decision or a timeout.
@@ -141,6 +146,9 @@ type ForwardInfo struct {
 	RemotePort    int       `json:"remote_port"`
 	LocalPort     int       `json:"local_port"`
 	URL           string    `json:"url"`
+	Name          string    `json:"name,omitempty"`
+	CustomName    string    `json:"custom_name,omitempty"`
+	NamedURL      string    `json:"named_url,omitempty"`
 	Label         string    `json:"label,omitempty"`
 	Path          string    `json:"path,omitempty"`
 	Group         string    `json:"group,omitempty"`
@@ -151,6 +159,26 @@ type ForwardInfo struct {
 	Pinned        bool      `json:"pinned"`
 	CreatedAt     time.Time `json:"created_at"`
 	UptimeSeconds int64     `json:"uptime_seconds"`
+	// Muted turns off the down/up notifications of this forward.
+	Muted bool `json:"muted,omitempty"`
+	// Health is the service behind the forward as the Companion's monitor
+	// last saw it. It is absent until the first check.
+	Health *ForwardHealth `json:"health,omitempty"`
+}
+
+// Health states of a forwarded service.
+const (
+	HealthUp      = "up"
+	HealthDown    = "down"
+	HealthUnknown = "unknown"
+)
+
+// ForwardHealth is whether the service behind a forward answers: State is up,
+// down or unknown, Since when it has been so, and LastError why it is down.
+type ForwardHealth struct {
+	State     string    `json:"state"`
+	Since     time.Time `json:"since"`
+	LastError string    `json:"last_error,omitempty"`
 }
 
 // ForwardsResponse lists the forwards of the Companion's profile.

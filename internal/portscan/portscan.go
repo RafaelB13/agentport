@@ -39,6 +39,14 @@ type Listener struct {
 	// DisplayName is the name to show for the port when the user gave it no
 	// label; see DisplayName.
 	DisplayName string `json:",omitempty"`
+	// CPUPercent is the CPU share of the owner (its container, or the
+	// listening process) since the previous scan, in percent of one core; nil
+	// on the first scan or when it cannot be read. See usage.go.
+	CPUPercent *float64 `json:",omitempty"`
+	// MemBytes is the owner's resident memory, 0 when it cannot be read.
+	MemBytes int64 `json:",omitempty"`
+
+	fullID string // full container id, to find its cgroup
 }
 
 // Options narrows the result of Scan.
@@ -61,5 +69,6 @@ func Scan(ctx context.Context, opt Options) ([]Listener, error) {
 	}
 	out := normalize(raw, opt)
 	defaultNamer.name(ctx, out)
+	defaultUsage.fill(ctx, out)
 	return out, nil
 }

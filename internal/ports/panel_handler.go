@@ -81,6 +81,7 @@ type editBody struct {
 	Path      *string `json:"path,omitempty"`
 	LocalPort int     `json:"local_port,omitempty"`
 	Duration  string  `json:"duration,omitempty"`
+	Name      *string `json:"name,omitempty"`
 }
 
 func (h *handler) editForward(w http.ResponseWriter, r *http.Request) {
@@ -186,6 +187,7 @@ type reopenBody struct {
 	Path       string    `json:"path,omitempty"`
 	Duration   string    `json:"duration,omitempty"`
 	ClosedAt   time.Time `json:"closed_at,omitempty"`
+	Name       string    `json:"name,omitempty"`
 }
 
 func (h *handler) reopenClosed(w http.ResponseWriter, r *http.Request) {
@@ -239,4 +241,26 @@ func (h *handler) checkLocal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, check)
+}
+
+type muteBody struct {
+	Muted bool `json:"muted"`
+}
+
+// muteForward turns the down/up notifications of one forward off or on.
+func (h *handler) muteForward(w http.ResponseWriter, r *http.Request) {
+	remote, ok := remoteParam(w, r)
+	if !ok {
+		return
+	}
+	var body muteBody
+	if !decode(w, r, &body) {
+		return
+	}
+	info, err := h.store.SetMuted(remote, body.Muted)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, info)
 }

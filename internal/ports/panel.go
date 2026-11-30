@@ -40,6 +40,9 @@ type ForwardEdit struct {
 	Path      *string
 	LocalPort int
 	Duration  string
+	// Name sets the named-address name; an empty string goes back to the
+	// automatic one.
+	Name *string
 }
 
 // ReopenRequest reopens a closed forward, with optional changes.
@@ -50,6 +53,8 @@ type ReopenRequest struct {
 	Path       string
 	Duration   string
 	ClosedAt   time.Time
+	// Name is the custom name to give back, from the closed history.
+	Name string
 }
 
 // LocalCheck describes what holds a local port on this host.
@@ -78,6 +83,14 @@ func (s *Store) Version() uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.version
+}
+
+// Touch marks the state changed without a change of forwards, so panels read
+// it again: the named URLs changed (the proxy moved, or was turned on or off).
+func (s *Store) Touch() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.version++
 }
 
 // SetOnPending registers a hook called (in its own goroutine) for every new
@@ -166,6 +179,20 @@ func (s *Store) EditForward(ctx context.Context, remote int, e ForwardEdit) (por
 			return portsproto.ForwardInfo{}, &InvalidError{fmt.Errorf("path must be at most %d characters", portsproto.MaxPathLength)}
 		}
 	}
+	var name *string
+	if e.Name != nil {
+		normalized, err := normalizeName(*e.Name)
+		if err != nil {
+			return portsproto.ForwardInfo{}, err
+		}
+		if normalized != "" {
+			s.assignNamesLocked()
+			if other := s.nameUsedLocked(normalized, remote); other != 0 {
+				return portsproto.ForwardInfo{}, &InvalidError{fmt.Errorf("the name %q is already used by :%d", normalized, other)}
+			}
+		}
+		name = &normalized
+	}
 	now := s.opts.Now()
 	if e.LocalPort != 0 && e.LocalPort != f.local {
 		if !portsproto.ValidPort(e.LocalPort) {
@@ -184,10 +211,17 @@ func (s *Store) EditForward(ctx context.Context, remote int, e ForwardEdit) (por
 			return portsproto.ForwardInfo{}, err
 		}
 		f.local = e.LocalPort
+		f.health = nil
 		f.reserved = false
 	}
 	if e.Label != nil {
+		if *e.Label != f.label && f.customName == "" {
+			f.assigned = ""
+		}
 		f.label = *e.Label
+	}
+	if name != nil && *name != f.customName {
+		f.customName, f.assigned = *name, ""
 	}
 	if e.Path != nil {
 		f.path = *e.Path
@@ -233,6 +267,10 @@ func (s *Store) ReopenClosed(ctx context.Context, r ReopenRequest) (portsproto.F
 	if err := checkDuration(r.Duration); err != nil {
 		return portsproto.ForwardInfo{}, &InvalidError{err}
 	}
+	name, err := normalizeName(r.Name)
+	if err != nil {
+		return portsproto.ForwardInfo{}, err
+	}
 	s.mu.Lock()
 	if s.forwards[r.RemotePort] != nil {
 		s.mu.Unlock()
@@ -247,6 +285,11 @@ func (s *Store) ReopenClosed(ctx context.Context, r ReopenRequest) (portsproto.F
 	defer s.mu.Unlock()
 	if f := s.forwards[r.RemotePort]; f != nil {
 		f.label, f.path = r.Label, r.Path
+		// A name another forward took in the meantime falls back to the automatic one.
+		if name != "" && s.nameUsedLocked(name, r.RemotePort) == 0 {
+			f.customName = name
+		}
+		f.assigned = ""
 		_ = s.applyDurationLocked(f, r.Duration, s.opts.Now())
 		info = s.infoLocked(f, UserOwner)
 	}

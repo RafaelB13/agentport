@@ -3,6 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Command as CommandPrimitive } from 'cmdk'
 import { ChevronLeft, LoaderCircle, Plus, Search, TextCursorInput, TriangleAlert } from 'lucide-react'
 import { useI18n, type Translate } from '@/lib/i18n'
+import { openUrl } from '@/lib/named'
 import { useMediaQuery } from '@/lib/media'
 import { usePanel } from '@/lib/panel'
 import {
@@ -38,7 +39,7 @@ interface Section {
 
 // The groups in their usual order; with a query, the group with the best
 // match comes first.
-const ORDER: GroupId[] = ['requests', 'open', 'det', 'closed', 'servers', 'commands', 'activity']
+const ORDER: GroupId[] = ['requests', 'open', 'presets', 'det', 'closed', 'servers', 'commands', 'activity']
 const PORT_GROUPS = new Set<GroupId>(['requests', 'open', 'det', 'closed'])
 
 function headingOf(t: Translate, id: Section['id']): string {
@@ -51,6 +52,8 @@ function headingOf(t: Translate, id: Section['id']): string {
       return t('Requests from the agent')
     case 'open':
       return t('Open ports')
+    case 'presets':
+      return t('Presets')
     case 'det':
       return t('Detected on server')
     case 'closed':
@@ -105,6 +108,7 @@ function buildSections(
       section('recent', recentItems),
       section('requests', pool.filter((item) => item.group === 'requests' && fresh(item))),
       section('open', pool.filter((item) => item.group === 'open' && fresh(item))),
+      section('presets', pool.filter((item) => item.group === 'presets' && fresh(item))),
       section('suggest', suggestions.map((id) => byId.get(id)).filter(fresh)),
     ].filter((s) => s.items.length)
   }
@@ -339,7 +343,7 @@ export function SpotlightDialog({ open, initialQuery, onClose, onTab, openTermin
               id: 'rename',
               group: 'open',
               title: name || t('No name'),
-              subtitle: f.url + (f.path || ''),
+              subtitle: openUrl(f),
               monoSubtitle: true,
               icon: TextCursorInput,
               tone: 'brand',

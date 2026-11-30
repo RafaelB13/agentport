@@ -65,7 +65,8 @@ func registerPortTools(s *mcp.Server, t *PortTools) {
 		Description: "Lists the TCP ports this server is listening on, with a display_name for each (the compose service, the " +
 			"container, or the project and framework, such as \"db (shop)\" or \"site · Next.js\"), the owning process, a short " +
 			"command line, the user, the working directory, the container if any (name, image, compose project and service, " +
-			"container port), the project and framework detected, and whether the port is already forwarded to the user's machine. " +
+			"container port), the project and framework detected, the owner's cpu_percent (since the previous scan) and mem_bytes " +
+			"when readable, and whether the port is already forwarded to the user's machine. " +
 			"Use it to find the port of a server you just started, or to see what is running; display_name is a good label for " +
 			"ports_forward. System services are hidden unless include_system is true.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listInput) (*mcp.CallToolResult, any, error) {
@@ -76,7 +77,9 @@ func registerPortTools(s *mcp.Server, t *PortTools) {
 		Description: "Makes ports of this server reachable from the user's machine. Call it right after you start a server and confirm " +
 			"it is listening (ports_list shows it). Give a reason in plain words: the user reads it in the AgentPort panel and " +
 			"approves or refuses the whole batch there. The call waits up to 2 minutes for that decision. Each result has a state: " +
-			"active (with local_port and url, which already include the path; tell the user to open that url), pending_approval " +
+			"active (with local_port, url and, when the user's named addresses are on, name and named_url such as " +
+			"http://site.myserver.localhost:47080; both urls already include the path; tell the user to open named_url when it is " +
+			"present, otherwise url), pending_approval " +
 			"(the user has not decided yet; check forwards_list later), denied or skipped. You never choose local ports, and you " +
 			"cannot stop processes on the user's machine. When the server stops, call ports_unforward for its ports.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in forwardInput) (*mcp.CallToolResult, any, error) {
@@ -92,9 +95,12 @@ func registerPortTools(s *mcp.Server, t *PortTools) {
 	})
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "forwards_list",
-		Description: "Lists the ports currently forwarded to the user's machine, with the local URL, label, origin (agent or manual), " +
-			"the owners (this session, other sessions by agent name, or the user), whether this session owns them, and uptime. " +
-			"Use it to check whether a pending_approval request was decided.",
+		Description: "Lists the ports currently forwarded to the user's machine, with the local URL, the named address (name and " +
+			"named_url, such as http://site.myserver.localhost:47080, when the user's named addresses are on), label, origin " +
+			"(agent or manual), the owners (this session, other sessions by agent name, or the user), whether this session owns " +
+			"them, uptime, and health: whether the service behind the port answers (state up, down or unknown, since when, and " +
+			"last_error). Give the user named_url when it is present, otherwise url. Use it to check whether a pending_approval " +
+			"request was decided.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
 		return t.listForwards(ctx)
 	})
@@ -107,30 +113,35 @@ type ListEntry struct {
 	Port int    `json:"port"`
 	Bind string `json:"bind"`
 	// DisplayName names the port when it has no label: see portscan.DisplayName.
-	DisplayName    string        `json:"display_name,omitempty"`
-	PID            int           `json:"pid,omitempty"`
-	Process        string        `json:"process,omitempty"`
-	Cmdline        string        `json:"cmdline,omitempty"`
-	User           string        `json:"user,omitempty"`
-	Container      string        `json:"container,omitempty"`
-	ContainerID    string        `json:"container_id,omitempty"`
-	Image          string        `json:"image,omitempty"`
-	ContainerPort  string        `json:"container_port,omitempty"`
-	ComposeProject string        `json:"compose_project,omitempty"`
-	ComposeService string        `json:"compose_service,omitempty"`
-	ComposeDir     string        `json:"compose_dir,omitempty"`
-	Engine         string        `json:"engine,omitempty"`
-	Project        string        `json:"project,omitempty"`
-	ProjectDir     string        `json:"project_dir,omitempty"`
-	Framework      string        `json:"framework,omitempty"`
-	Cwd            string        `json:"cwd,omitempty"`
-	Forwarded      *ForwardedRef `json:"forwarded,omitempty"`
+	DisplayName    string `json:"display_name,omitempty"`
+	PID            int    `json:"pid,omitempty"`
+	Process        string `json:"process,omitempty"`
+	Cmdline        string `json:"cmdline,omitempty"`
+	User           string `json:"user,omitempty"`
+	Container      string `json:"container,omitempty"`
+	ContainerID    string `json:"container_id,omitempty"`
+	Image          string `json:"image,omitempty"`
+	ContainerPort  string `json:"container_port,omitempty"`
+	ComposeProject string `json:"compose_project,omitempty"`
+	ComposeService string `json:"compose_service,omitempty"`
+	ComposeDir     string `json:"compose_dir,omitempty"`
+	Engine         string `json:"engine,omitempty"`
+	Project        string `json:"project,omitempty"`
+	ProjectDir     string `json:"project_dir,omitempty"`
+	Framework      string `json:"framework,omitempty"`
+	Cwd            string `json:"cwd,omitempty"`
+	// CPUPercent is the owner's CPU share since the previous scan (percent of
+	// one core), absent on the first scan; MemBytes its resident memory.
+	CPUPercent *float64      `json:"cpu_percent,omitempty"`
+	MemBytes   int64         `json:"mem_bytes,omitempty"`
+	Forwarded  *ForwardedRef `json:"forwarded,omitempty"`
 }
 
 // ForwardedRef says a port is already forwarded, and where.
 type ForwardedRef struct {
 	LocalPort int    `json:"local_port"`
 	URL       string `json:"url"`
+	NamedURL  string `json:"named_url,omitempty"`
 	Mine      bool   `json:"mine"`
 }
 
@@ -167,7 +178,7 @@ func listEntry(l portscan.Listener) ListEntry {
 		Cmdline: shortCmdline(l.Cmdline), User: l.User, Container: l.Container, ContainerID: l.ContainerID,
 		Image: l.Image, ContainerPort: l.ContainerPort, ComposeProject: l.ComposeProject, ComposeService: l.ComposeService,
 		ComposeDir: l.ComposeDir, Engine: l.Engine, Project: l.Project, ProjectDir: l.ProjectDir, Framework: l.Framework,
-		Cwd: l.Cwd}
+		Cwd: l.Cwd, CPUPercent: l.CPUPercent, MemBytes: l.MemBytes}
 }
 
 // MarkForwarded sets Forwarded on every entry whose port is forwarded.
@@ -178,7 +189,7 @@ func MarkForwarded(entries []ListEntry, forwards []portsproto.ForwardInfo) {
 	}
 	for i := range entries {
 		if f, ok := byRemote[entries[i].Port]; ok {
-			entries[i].Forwarded = &ForwardedRef{LocalPort: f.LocalPort, URL: f.URL, Mine: f.Mine}
+			entries[i].Forwarded = &ForwardedRef{LocalPort: f.LocalPort, URL: f.URL, NamedURL: f.NamedURL, Mine: f.Mine}
 		}
 	}
 }

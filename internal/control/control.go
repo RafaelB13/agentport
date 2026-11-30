@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/rafaelb13/agentport/internal/daemon"
+	"github.com/rafaelb13/agentport/internal/namedurl"
 	"github.com/rafaelb13/agentport/internal/release"
 )
 
@@ -104,4 +105,72 @@ func endpoint(state daemon.State, path string) (string, error) {
 	}
 	target := url.URL{Scheme: "http", Host: state.Address, Path: path}
 	return target.String(), nil
+}
+
+// Get reads a control path of the bridge into output.
+func Get(state daemon.State, path string, output any) error {
+	target, err := endpoint(state, path)
+	if err != nil {
+		return err
+	}
+	request, err := http.NewRequest(http.MethodGet, target, nil)
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Authorization", "Bearer "+state.ControlToken)
+	response, err := (&http.Client{Timeout: 5 * time.Second}).Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(response.Body, 8*1024))
+		return fmt.Errorf("bridge control returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
+	}
+	return json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(output)
+}
+
+// Routes is the client of the bridge's named-address routes for one Companion.
+type Routes struct {
+	State daemon.State
+}
+
+// SetRoutes replaces a profile's routes and returns the proxy's status.
+func (r Routes) SetRoutes(table namedurl.Table) (namedurl.Status, error) {
+	payload, err := json.Marshal(table)
+	if err != nil {
+		return namedurl.Status{}, err
+	}
+	var answer daemon.RoutesResponse
+	if err := Post(r.State, "/v1/control/routes", payload, &answer); err != nil {
+		return namedurl.Status{}, err
+	}
+	return answer.Proxy, nil
+}
+
+// RemoveRoutes forgets a profile's routes.
+func (r Routes) RemoveRoutes(profile string) error {
+	payload, err := json.Marshal(map[string]string{"profile": profile})
+	if err != nil {
+		return err
+	}
+	return Post(r.State, "/v1/control/routes/remove", payload, nil)
+}
+
+// ProxyInfo reads the proxy's status and every named address it serves.
+func ProxyInfo(state daemon.State) (daemon.ProxyInfo, error) {
+	var info daemon.ProxyInfo
+	err := Get(state, "/v1/control/proxy", &info)
+	return info, err
+}
+
+// RebindProxy moves the proxy to other ports.
+func RebindProxy(state daemon.State, preferred, fallback int) (daemon.ProxyInfo, error) {
+	payload, err := json.Marshal(map[string]int{"preferred_port": preferred, "fallback_port": fallback})
+	if err != nil {
+		return daemon.ProxyInfo{}, err
+	}
+	var info daemon.ProxyInfo
+	err = Post(state, "/v1/control/proxy", payload, &info)
+	return info, err
 }
