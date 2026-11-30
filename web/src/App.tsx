@@ -7,6 +7,7 @@ import { ClosedPorts } from '@/components/ports/closed-ports'
 import { DetectedPorts } from '@/components/ports/detected-ports'
 import { OpenPorts } from '@/components/ports/open-ports'
 import { PendingRequests } from '@/components/requests/pending-requests'
+import { ServiceProvider } from '@/components/service/service-provider'
 import { SpotlightProvider } from '@/components/spotlight/spotlight-provider'
 import { PortField } from '@/components/spotlight/triggers'
 import { StatusBar } from '@/components/status-bar'
@@ -72,6 +73,7 @@ export default function App() {
   ]
 
   return (
+    <ServiceProvider openTerminal={openTerminal}>
     <SpotlightProvider onTab={goTab} openTerminal={openTerminal}>
     <div className="flex h-dvh flex-col overflow-hidden">
       <AppHeader />
@@ -118,5 +120,6 @@ export default function App() {
       <StatusBar />
     </div>
     </SpotlightProvider>
+    </ServiceProvider>
   )
 }

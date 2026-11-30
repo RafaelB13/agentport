@@ -36,6 +36,8 @@ type ControlServer struct {
 	panelClients atomic.Int64
 	// terminals tracks the open server terminals, which end with the Companion.
 	terminals terminalRegistry
+	// logStreams tracks the panel's log follows, which end with the Companion too.
+	logStreams terminalRegistry
 }
 
 // ControlOptions configures the control server. Zero hooks get the defaults
@@ -56,6 +58,9 @@ type ControlOptions struct {
 	CloseProfile func(profile string) (int, error)
 	// Terminal builds the command of a server terminal. Nil disables the terminal.
 	Terminal func() (*exec.Cmd, error)
+	// Service runs `agentport svc` on the server for the panel's logs and
+	// restarts (see service.go).
+	Service func() (*ServiceRemote, error)
 	// Named reports named addresses; SetProxyPort changes the proxy's
 	// machine-wide fallback port. Nil Named answers named addresses as off.
 	Named        func() NamedStatus
@@ -105,7 +110,8 @@ func StartControlWith(options ControlOptions) (*ControlServer, error) {
 			Profile: profile, Address: listener.Addr().String(), ControlToken: controlToken,
 			ViewToken: viewToken, PID: os.Getpid(), StartedAt: time.Now().UTC(),
 		},
-		listener: listener,
+		listener:   listener,
+		logStreams: terminalRegistry{max: maxLogStreams},
 	}
 	prefix := "/view/" + viewToken
 	mux := http.NewServeMux()
@@ -215,6 +221,10 @@ func (c *ControlServer) viewHandler(prefix string, options ControlOptions) http.
 				return
 			}
 			writeJSON(w, map[string]int{"closed": closed})
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, prefix+"/api/service/") {
+			c.serviceAPI(w, r, options, strings.TrimPrefix(r.URL.Path, prefix+"/api/service"))
 			return
 		}
 		if r.URL.Path == prefix+"/api/named" {
@@ -364,6 +374,7 @@ func (c *ControlServer) Close() error {
 		return nil
 	}
 	c.terminals.stop()
+	c.logStreams.stop()
 	err := shutdownServer(c.server)
 	RemoveRuntime(c.State)
 	return err

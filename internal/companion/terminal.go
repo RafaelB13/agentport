@@ -36,8 +36,11 @@ type terminalMessage struct {
 	Rows int    `json:"rows"`
 }
 
-// terminalRegistry counts the open terminals and cancels them when the Companion stops.
+// terminalRegistry counts the open terminals (or log streams) and cancels them
+// when the Companion stops.
 type terminalRegistry struct {
+	// max is how many may be open at once; zero means maxTerminals.
+	max     int
 	mu      sync.Mutex
 	stopped bool
 	next    int
@@ -50,7 +53,11 @@ type terminalRegistry struct {
 func (r *terminalRegistry) begin(cancel context.CancelFunc) (int, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.stopped || len(r.cancels) >= maxTerminals {
+	limit := r.max
+	if limit == 0 {
+		limit = maxTerminals
+	}
+	if r.stopped || len(r.cancels) >= limit {
 		return 0, false
 	}
 	if r.cancels == nil {

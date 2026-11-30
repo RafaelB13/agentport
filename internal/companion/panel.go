@@ -95,6 +95,9 @@ func withPanelDefaults(o ControlOptions) ControlOptions {
 	if o.Profiles == nil {
 		o.Profiles = func() ([]ProfileEntry, error) { return ListPanelProfiles(profile) }
 	}
+	if o.Service == nil {
+		o.Service = func() (*ServiceRemote, error) { return ProfileService(profile) }
+	}
 	return o
 }
 

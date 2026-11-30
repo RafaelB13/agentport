@@ -10,6 +10,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/rafaelb13/agentport/internal/portscan"
 	"github.com/rafaelb13/agentport/internal/portsproto"
+	"github.com/rafaelb13/agentport/internal/svc"
 )
 
 // PortTools are the port tools of the MCP server. Bridge reaches the Companion;
@@ -19,6 +20,9 @@ type PortTools struct {
 	ExcludePorts []int
 	// Scan lists the listening ports. Nil uses portscan.Scan; tests inject a fake.
 	Scan func(context.Context, portscan.Options) ([]portscan.Listener, error)
+	// Logs reads the last lines of the service on a port (service_logs). Nil
+	// resolves the port with Scan and runs docker or journalctl; tests inject a fake.
+	Logs func(ctx context.Context, port, tail int) svc.Result
 }
 
 // sshdPort is never offered to the agent.
@@ -51,7 +55,7 @@ type unforwardInput struct {
 
 type noInput struct{}
 
-// registerPortTools adds the four port tools to s.
+// registerPortTools adds the four port tools to s, and service_logs.
 func registerPortTools(s *mcp.Server, t *PortTools) {
 	if t.Scan == nil {
 		t.Scan = portscan.Scan
@@ -100,6 +104,7 @@ func registerPortTools(s *mcp.Server, t *PortTools) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
 		return t.listForwards(ctx)
 	})
+	registerServiceTools(s, t)
 }
 
 // ListEntry is one port in ports_list, and in `agentport ports --json`, which

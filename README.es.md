@@ -574,6 +574,22 @@ local está ocupado, la tarjeta ofrece otro puerto libre o detener el programa
 (consulta [Puertos ocupados en el host](#puertos-ocupados-en-el-host)). Las
 teclas A y R aprueban y rechazan la solicitud más antigua.
 
+**Logs y reinicio.** **Logs**, en los detalles de un puerto, en el menú de la
+fila y en la búsqueda, muestra las últimas 200 líneas del servicio detrás del
+puerto: `docker logs` (o Podman) para un contenedor, `journalctl -u` para un
+servicio de systemd (`--user` para una unit de tu usuario). **Seguir** transmite
+las líneas nuevas hasta que lo apagas o cierras el diálogo, lo que también
+detiene el comando en el servidor; **Copiar**, **Descargar** (.txt) y **Ajustar**
+actúan sobre lo que se ve. Un proceso común no tiene logs aquí, y nunca se
+adivinan archivos de log: abre la [terminal](#terminal). **Reiniciar
+contenedor** y **Reiniciar servicio** (solo units de usuario) piden confirmación,
+con el nombre del contenedor y su imagen, o la unit; para una unit del sistema,
+el panel muestra el comando `sudo systemctl restart` para que lo ejecutes tú.
+Antes de actuar, el servidor comprueba que el puerto sigue perteneciendo al
+mismo contenedor o proceso. Ambos ejecutan `agentport svc` en el servidor por la
+conexión SSH del túnel; si el agentport del servidor es demasiado antiguo, el
+panel pide ejecutar `agentport upgrade`.
+
 **Barra superior y barra de estado.** La barra superior tiene el servidor
 actual y un selector de los servidores de este equipo (cambiar con puertos
 abiertos pregunta si quieres cerrarlos o mantenerlos, con la opción de recordar
@@ -681,6 +697,7 @@ El agente ve estas herramientas a través del servidor MCP en el servidor.
 | `ports_forward` | `reason`, `group?`, `ports[]` de `{remote_port, label?, path?}` | Pide tu aprobación como una solicitud por lotes. Por cada puerto devuelve el estado (`active`, `pending_approval`, `denied`, `skipped`), el puerto local realmente usado, la URL con el `path` y, con las direcciones con nombre activadas, `name` y `named_url` (como `http://site.m2.localhost:47080`), que el agente te da primero. Espera hasta 2 minutos; si no has respondido, devuelve `pending_approval`, y el agente puede consultar `forwards_list` después. |
 | `ports_unforward` | `ports[]` o `all` | Cierra los forwards de esta sesión. Nunca cierra un puerto de otra sesión. |
 | `forwards_list` | ninguna | Los forwards activos con su origen (agente, automático o manual), el tiempo activo, los bytes y, con las direcciones con nombre activadas, `named_url`. Los forwards de otras sesiones aparecen marcados como tales y esta sesión no puede cerrarlos. |
+| `service_logs` | `port`, `tail?` | Las últimas líneas del servicio de un puerto, 100 por defecto y 500 como máximo: `docker logs` para un contenedor, `journalctl` para un servicio de systemd. Solo lee; ninguna herramienta reinicia un servicio. |
 
 El agente nunca elige tu puerto local, y ninguna herramienta le permite detener un
 proceso en tu máquina. Detener un proceso es decisión tuya, tomada en el panel.
