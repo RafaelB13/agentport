@@ -1,0 +1,11 @@
+: 1700000000:0;ssh rafael@10.0.0.12 -p 2222
+: 1700000100:0;cd ~/src && ssh ops@build.example
+: 1700000200:0;ssh -G ops@build.example
+: 1700000300:0;git commit -m "ssh fake@in.message"
+: 1700000400:0;ssh ops@build.example \
+uptime
+: 1700000500:0;ssh plain-alias
+: 1700000600:0;AWS_PROFILE=x ssh -l admin bastion.example
+: 1700000700:0;ssh -- -oProxyCommand=evil@host
+: 1700000800:0;scp file ops@build.example:/tmp
+: 1700000900:0;echo cafƒ© && ssh ops@build.example

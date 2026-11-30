@@ -1,0 +1,11 @@
+    1 /sbin/launchd
+  412 /usr/sbin/sshd -D
+  901 /usr/bin/ssh-agent -l
+ 1203 /usr/bin/ssh devbox
+ 1204 /usr/bin/ssh -p 2201 -l ops build.example
+ 1205 /usr/bin/ssh -G devbox
+ 1206 /usr/bin/ssh -O check devbox
+ 1207 /usr/bin/ssh -W [10.0.0.12]:2222 bastion
+ 1208 /usr/bin/ssh -o ControlPath=/Users/x/Library/Caches/agentport/ssh/m2.sock -N -R 127.0.0.1:39123:127.0.0.1:5000 m2
+ 1209 ssh -tt -o BatchMode=yes -i /Users/x/.ssh/id deploy@203.0.113.7 tail -f /var/log/app.log
+ 1210 /Applications/Visual Studio Code.app/Contents/MacOS/Electron --type=renderer

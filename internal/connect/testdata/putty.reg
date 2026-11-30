@@ -1,0 +1,27 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions]
+
+[HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\Default%20Settings]
+"HostName"=""
+"Protocol"="ssh"
+"PortNumber"=dword:00000016
+
+[HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\prod%20web]
+"HostName"="web.prod.example"
+"UserName"="deploy"
+"Protocol"="ssh"
+"PortNumber"=dword:00000016
+
+[HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\router]
+"HostName"="admin@192.168.1.1"
+"Protocol"="ssh"
+"PortNumber"=dword:000008ae
+
+[HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\serial-console]
+"HostName"="COM3"
+"Protocol"="serial"
+
+[HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\bad]
+"HostName"="-oProxyCommand=x"
+"Protocol"="ssh"

@@ -73,6 +73,25 @@ asks for the password once to authorize it. Running setup again for the same
 profile issues a new pairing token and stops the previous Companion.`),
 		},
 		{
+			name: "open", group: groupSetup, run: runOpen,
+			summary: i18n.T("Open the connect screen, or the panel of a profile"),
+			usage:   []string{"agentport open [profile]"},
+			details: i18n.T(`Without a profile, opens the connect screen in your browser. It lists the
+servers this computer already knows: the hosts of ~/.ssh/config and its Include
+files, the Remote-SSH settings of VS Code, the ssh sessions open now and, on
+Windows, the saved PuTTY sessions. Your shell history is searched only when you
+tick that option on the screen. Nothing is sent anywhere until you test or set up
+a server.
+
+Test runs one ssh with BatchMode and tells whether the key works, whether the
+server asks for a password and whether agentport is installed. Set up runs the
+same steps as "agentport setup" and then opens the new profile's panel. You can
+also type user@host.
+
+With a profile, opens the panel of its running Companion, like
+"agentport companion open <profile>".`),
+		},
+		{
 			name: "pair", group: groupSetup, run: runPair,
 			summary: i18n.T("Create a local pairing and configure the harnesses on a server"),
 			usage:   []string{"agentport pair <profile> <ssh-destination> [--agent NAME] [--remote-port N] [--skip-agent]"},

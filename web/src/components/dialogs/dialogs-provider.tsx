@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,14 +13,14 @@ import {
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { portsApi } from '@/lib/api'
+import { api, errorText, portsApi } from '@/lib/api'
 import { DialogsContext, type ConfirmOptions, type EditOptions, type InfoTab } from '@/lib/dialogs'
 import { useI18n } from '@/lib/i18n'
 import { usePanel } from '@/lib/panel'
 import { readStored, writeStored } from '@/lib/storage'
 import type { ProfileEntry } from '@/lib/types'
 import { EditPortDialog } from './edit-port-dialog'
-import { ConnectDialog, InfoDialog, ShortcutsDialog } from './info-dialogs'
+import { InfoDialog, ShortcutsDialog } from './info-dialogs'
 
 const SWITCH_KEY = 'agentport.switch'
 
@@ -28,7 +29,6 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
   const [confirmState, setConfirmState] = useState<ConfirmOptions | null>(null)
   const [edit, setEdit] = useState<EditOptions | null>(null)
   const [switching, setSwitching] = useState<ProfileEntry | null>(null)
-  const [connect, setConnect] = useState(false)
   const [info, setInfo] = useState<InfoTab | null>(null)
   const [lastInfo, setLastInfo] = useState<InfoTab>('about')
   const [shortcuts, setShortcuts] = useState(false)
@@ -55,6 +55,16 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
     [openCount],
   )
 
+  // openConnect opens the connect screen of `agentport open`, the one place to
+  // find, test and set up a server. The Companion starts it when needed.
+  const openConnect = useCallback(() => {
+    api<{ url: string }>('POST', '/api/connect-screen', {})
+      .then(({ url }) => {
+        if (/^http:\/\/127\.0\.0\.1:\d+\//.test(url)) window.location.assign(url)
+      })
+      .catch((error) => toast.error(errorText(error)))
+  }, [])
+
   const openInfo = useCallback(
     (tab?: InfoTab) => {
       const next = tab ?? lastInfo
@@ -69,12 +79,12 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
       confirm: setConfirmState,
       editPort: setEdit,
       switchTo,
-      openConnect: () => setConnect(true),
+      openConnect,
       openInfo,
       openShortcuts: () => setShortcuts(true),
-      anyOpen: Boolean(confirmState || edit || switching || connect || info || shortcuts),
+      anyOpen: Boolean(confirmState || edit || switching || info || shortcuts),
     }),
-    [switchTo, openInfo, confirmState, edit, switching, connect, info, shortcuts],
+    [switchTo, openConnect, openInfo, confirmState, edit, switching, info, shortcuts],
   )
 
   return (
@@ -83,7 +93,6 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
       <ConfirmDialog options={confirmState} onClose={() => setConfirmState(null)} />
       <EditPortDialog options={edit} onClose={() => setEdit(null)} />
       <SwitchDialog profile={switching} openCount={openCount} onClose={() => setSwitching(null)} />
-      <ConnectDialog open={connect} onClose={() => setConnect(false)} />
       <InfoDialog
         tab={info}
         onTab={(tab) => {

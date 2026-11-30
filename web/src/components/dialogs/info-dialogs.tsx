@@ -7,7 +7,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { InfoTab } from '@/lib/dialogs'
 import { useI18n } from '@/lib/i18n'
@@ -214,28 +213,6 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         <ShortcutList rows={panel} />
         <h3 className="-mb-1 mt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('In the search')}</h3>
         <ShortcutList rows={search} />
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-export function ConnectDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t } = useI18n()
-  return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t('Connect a server')}</DialogTitle>
-          <DialogDescription className="leading-relaxed">
-            {t('Connect a server from this computer in a terminal with agentport setup. It appears in the Switch menu when it is running.')}
-          </DialogDescription>
-        </DialogHeader>
-        <pre className="rounded-md border bg-muted px-3 py-2 font-mono text-sm">agentport setup</pre>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            {t('Close')}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
