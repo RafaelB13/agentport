@@ -451,7 +451,7 @@ func TestDiscoverMergesSourcesWithoutHistory(t *testing.T) {
 	found := byName(result)
 	devbox := found["devbox"]
 	if devbox.Host != "10.0.0.12" || devbox.User != "rafael" || devbox.Port != 2222 || devbox.ProxyJump != "bastion" ||
-		devbox.IdentityFile != "~/.ssh/id_devbox" || devbox.SetupDestination != "devbox" {
+		devbox.IdentityFile != "~"+string(filepath.Separator)+filepath.Join(".ssh", "id_devbox") || devbox.SetupDestination != "devbox" {
 		t.Fatalf("devbox = %+v", devbox)
 	}
 	if !reflect.DeepEqual(devbox.Sources, []string{SourceSSHConfig, SourceVSCode}) {
@@ -525,13 +525,16 @@ func contains(values []string, value string) bool {
 }
 
 func TestExpandAndShortenHome(t *testing.T) {
-	if got := expandHome("~/.ssh/x", "/h"); got != filepath.Join("/h", ".ssh/x") {
+	// The home directory uses the platform's separator: on Windows a "/h" home
+	// never matches the backslash paths that filepath.Join builds.
+	home := filepath.FromSlash("/h")
+	if got := expandHome("~/.ssh/x", home); got != filepath.Join(home, ".ssh", "x") {
 		t.Fatalf("expand = %q", got)
 	}
-	if got := expandHome("-F", "/h"); got != "" {
+	if got := expandHome("-F", home); got != "" {
 		t.Fatalf("a dash path = %q", got)
 	}
-	if got := ShortenHome(filepath.Join("/h", ".ssh", "id"), "/h"); got != "~"+string(filepath.Separator)+filepath.Join(".ssh", "id") {
+	if got := ShortenHome(filepath.Join(home, ".ssh", "id"), home); got != "~"+string(filepath.Separator)+filepath.Join(".ssh", "id") {
 		t.Fatalf("shorten = %q", got)
 	}
 }
