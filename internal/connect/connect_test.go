@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -360,12 +361,22 @@ func TestRunTestUsesBatchModeArgvAndReportsTimeouts(t *testing.T) {
 
 // fakeRunner answers ssh -G and ps from fixtures and records every command.
 type fakeRunner struct {
+	mu    sync.Mutex
 	calls [][]string
 	ps    []byte
 }
 
+// recorded returns a copy of the commands run so far.
+func (f *fakeRunner) recorded() [][]string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([][]string(nil), f.calls...)
+}
+
 func (f *fakeRunner) run(_ context.Context, name string, arguments ...string) ([]byte, []byte, int, error) {
+	f.mu.Lock()
 	f.calls = append(f.calls, append([]string{name}, arguments...))
+	f.mu.Unlock()
 	switch {
 	case name == "ps":
 		return f.ps, nil, 0, nil
@@ -469,7 +480,7 @@ func TestDiscoverMergesSourcesWithoutHistory(t *testing.T) {
 	if result.Suggestions[0].Connected != true {
 		t.Fatalf("connected suggestions come first: %+v", result.Suggestions[0])
 	}
-	for _, call := range runner.calls {
+	for _, call := range runner.recorded() {
 		if call[0] == "ssh" && !strings.Contains(strings.Join(call, " "), "-G") {
 			t.Fatalf("discovery ran ssh without -G: %q", call)
 		}
