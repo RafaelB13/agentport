@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -187,7 +188,8 @@ func TestUsageSamplerKeepsSamplesInAFileBetweenRuns(t *testing.T) {
 	reading := []usageReading{{key: "pid:10:555", cpuUsec: 1_000_000, hasCPU: true, mem: 1 << 20}}
 	first := &usageSampler{read: (&fakeReadings{reading}).read, now: func() time.Time { return clock }, file: path}
 	first.fill(context.Background(), []Listener{{Port: 1, PID: 10}})
-	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+	// Windows has no owner-only mode bits: Perm reports 0666 or 0444 there.
+	if info, err := os.Stat(path); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatalf("samples file: %v, %v", info, err)
 	}
 
